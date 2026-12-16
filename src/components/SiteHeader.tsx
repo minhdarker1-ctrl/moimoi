@@ -62,6 +62,27 @@ export default function SiteHeader({
     setOpenMobileMenu(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!openMobileMenu) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMobileMenu(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMobileMenu]);
+
+  const isRouteActive = (href: string) =>
+    href === "/"
+      ? pathname === "/"
+      : Boolean(pathname === href || pathname?.startsWith(`${href}/`));
+
   const scrollToTop = () => {
     if (pathname === "/") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -218,7 +239,11 @@ export default function SiteHeader({
 
             <div className="cyber-mobile-drawer-body">
               <div className="cyber-mobile-links-list">
-                <Link href="/" className="cyber-mobile-link" onClick={() => setOpenMobileMenu(false)}>
+                <Link
+                  href="/"
+                  className={`cyber-mobile-link ${isRouteActive("/") ? "active" : ""}`}
+                  onClick={() => setOpenMobileMenu(false)}
+                >
                   <div className="cyber-m-link-icon home">
                     <i className="fas fa-home" />
                   </div>
@@ -228,7 +253,11 @@ export default function SiteHeader({
                   </div>
                 </Link>
 
-                <Link href="/freefire" className="cyber-mobile-link" onClick={() => setOpenMobileMenu(false)}>
+                <Link
+                  href="/freefire"
+                  className={`cyber-mobile-link ${isRouteActive("/freefire") ? "active" : ""}`}
+                  onClick={() => setOpenMobileMenu(false)}
+                >
                   <div className="cyber-m-link-icon ff">
                     <i className="fa-solid fa-fire" />
                   </div>
@@ -238,7 +267,11 @@ export default function SiteHeader({
                   </div>
                 </Link>
 
-                <Link href="/aov" className="cyber-mobile-link" onClick={() => setOpenMobileMenu(false)}>
+                <Link
+                  href="/aov"
+                  className={`cyber-mobile-link ${isRouteActive("/aov") ? "active" : ""}`}
+                  onClick={() => setOpenMobileMenu(false)}
+                >
                   <div className="cyber-m-link-icon aov">
                     <i className="fas fa-shield-alt" />
                   </div>
@@ -248,7 +281,11 @@ export default function SiteHeader({
                   </div>
                 </Link>
 
-                <Link href="/locket" className="cyber-mobile-link" onClick={() => setOpenMobileMenu(false)}>
+                <Link
+                  href="/locket"
+                  className={`cyber-mobile-link ${isRouteActive("/locket") ? "active" : ""}`}
+                  onClick={() => setOpenMobileMenu(false)}
+                >
                   <div className="cyber-m-link-icon locket">
                     <i className="fas fa-crown" />
                   </div>
@@ -258,7 +295,11 @@ export default function SiteHeader({
                   </div>
                 </Link>
 
-                <Link href="/other" className="cyber-mobile-link" onClick={() => setOpenMobileMenu(false)}>
+                <Link
+                  href="/other"
+                  className={`cyber-mobile-link ${isRouteActive("/other") ? "active" : ""}`}
+                  onClick={() => setOpenMobileMenu(false)}
+                >
                   <div className="cyber-m-link-icon services">
                     <i className="fa-solid fa-graduation-cap" />
                   </div>
@@ -268,7 +309,11 @@ export default function SiteHeader({
                   </div>
                 </Link>
 
-                <Link href="/donate" className="cyber-mobile-link" onClick={() => setOpenMobileMenu(false)}>
+                <Link
+                  href="/donate"
+                  className={`cyber-mobile-link ${isRouteActive("/donate") ? "active" : ""}`}
+                  onClick={() => setOpenMobileMenu(false)}
+                >
                   <div className="cyber-m-link-icon donate">
                     <i className="fas fa-heart" />
                   </div>

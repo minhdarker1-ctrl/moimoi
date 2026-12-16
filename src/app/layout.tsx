@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Quicksand } from "next/font/google";
 import { db } from "@/lib/db";
 import ScenicBackground from "@/components/ScenicBackground";
@@ -13,6 +13,14 @@ const quicksand = Quicksand({
   variable: "--font-quicksand",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#181818",
+  colorScheme: "dark",
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await db.site.findUnique({ where: { id: 1 } }).catch(() => null);

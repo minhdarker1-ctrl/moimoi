@@ -149,6 +149,10 @@ export default function MusicPlayer() {
   // Thu nhỏ là thu nhỏ luôn, KHÔNG tự động phóng to lại khi cuộn lên đỉnh trang.
   // Chỉ phóng to khi user tự bấm vào widget thu nhỏ để mở rộng.
   useEffect(() => {
+    if (window.innerWidth < 640) {
+      setMinimized(true);
+    }
+
     const onScroll = () => {
       const y = window.scrollY;
 

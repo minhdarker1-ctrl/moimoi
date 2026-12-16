@@ -1463,14 +1463,6 @@ padding: 3px 8px;
   .mdarker-snow-container .mdarker-snow-flake:nth-child(n+16) {
   display: none !important;
   }
-
-  .mdarker-app-item, .vt-card {
-  background-color: rgba(255, 255, 255, 0.88) !important;
-  }
-
-  [data-theme="dark"] .mdarker-app-item, [data-theme="dark"] .vt-card, body.vthangios-dark .mdarker-app-item, body.vthangios-dark .vt-card {
-  background-color: rgba(18, 23, 38, 0.88) !important;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -13873,15 +13865,18 @@ background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
+  .mdarker-header-clock {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
   .vsc-header-nav {
     display: none;
   }
   .cyber-mobile-menu-btn {
     display: inline-flex;
-  }
-  .mdarker-header-clock {
-    display: none;
   }
 }
 
@@ -15030,5 +15025,531 @@ html {
   .cyber-social-btn:hover,
   .ff-choice-card:hover .ff-card-btn {
     transform: none !important;
+  }
+}
+
+
+/* ==========================================================================
+   MULTI-DEVICE ADAPTIVE LAYOUTS & DEVICE OPTIMIZATION
+   (Desktop & Ultrawide | iPad & Tablet | Mobile & Compact | Mobile Landscape)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. CORE FOUNDATION: ANTI-OVERFLOW, SAFE-AREA, TOUCH & RENDER PERF
+   -------------------------------------------------------------------------- */
+html,
+body {
+  overflow-x: clip;
+  background-color: #1e1e1e;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+a,
+[role="button"],
+.cyber-card,
+.ff-choice-card,
+.quiz-opt-btn,
+.quiz-topic-item,
+.locket-segment-card,
+.donate-preset-btn,
+.cyber-dino-frameless-wrap,
+.cyber-dino-canvas {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.cyber-dino-canvas {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  aspect-ratio: 420 / 150;
+  display: block;
+}
+
+.vsc-header {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.cyber-mobile-drawer {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.cyber-mobile-link.active {
+  background: #063b5e !important;
+  border-color: #007acc !important;
+  box-shadow: inset 3px 0 0 #38bdf8;
+}
+
+.cyber-mobile-link.active .cyber-m-link-text strong {
+  color: #ffffff !important;
+}
+
+.cyber-review-card,
+.aov-inventory-item {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 220px;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .quiz-keyboard-hint {
+    display: none;
+  }
+
+  .quiz-opt-btn {
+    min-height: 48px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. DESKTOP & ULTRAWIDE LAYOUTS (>= 1024px / >= 1200px / >= 1480px)
+   -------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .quiz-dashboard-body {
+    grid-template-columns: 1.08fr 0.92fr;
+    align-items: start;
+  }
+
+  .quiz-db-column.right {
+    position: sticky;
+    top: calc(var(--vi-nav-h, 56px) + 16px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .cyber-main-wrap {
+    padding-top: calc(var(--vi-nav-h, 56px) + 18px);
+    padding-bottom: 36px;
+  }
+}
+
+@media (min-width: 1480px) {
+  .vsc-header-inner,
+  .cyber-main-wrap {
+    max-width: 1440px;
+  }
+
+  .cyber-command-theater {
+    max-width: 1440px;
+    grid-template-columns: 430px minmax(340px, 1fr) 430px;
+    gap: 28px;
+  }
+
+  .cyber-services-grid {
+    gap: 16px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. IPAD & TABLET DEDICATED LAYOUT (768px – 1199px)
+   -------------------------------------------------------------------------- */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .vsc-header-nav {
+    gap: 2px;
+  }
+
+  .vsc-nav-tab {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1149px) {
+  .cyber-main-wrap {
+    padding-top: calc(var(--vi-nav-h, 56px) + 16px);
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* 2-tier Bento Theater on iPad: Brand Hero centered on row 1, Clock & Dino side-by-side on row 2 */
+  .cyber-command-theater {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 20px;
+    align-items: start;
+  }
+
+  .cyber-wing-center {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .cyber-wing-left {
+    order: 2;
+  }
+
+  .cyber-wing-right {
+    order: 3;
+  }
+
+  /* Bento 3 + 2 grid so the 5th service card never sits orphaned */
+  .cyber-services-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .cyber-services-grid > :nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+
+  .cyber-services-grid > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 960px) {
+  .quiz-dashboard-body {
+    grid-template-columns: 1fr;
+  }
+
+  .quiz-topics-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .donate-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  .aov-wheel-container {
+    width: min(240px, 100%);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. MOBILE DEDICATED LAYOUT (<= 767px & <= 389px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  /* Prevent Safari iOS auto-zoom when tapping form fields */
+  .locket-form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .locket-form textarea,
+  .locket-form select,
+  .donate-card input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .donate-card textarea,
+  .donate-card select,
+  .quiz-dashboard input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .quiz-dashboard textarea,
+  .quiz-dashboard select,
+  .quiz-lookup-modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .quiz-result-lb-form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .fsd-ticket-form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .fsd-ticket-form textarea {
+    font-size: 16px;
+  }
+
+  /* Bottom clearance above floating music pill & support button */
+  .cyber-main-wrap,
+  .mdarker-ff-wrapper,
+  .aov-arena-wrapper,
+  .locket-main-content,
+  .donate-main-content,
+  .cyber-other-wrapper {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+
+  /* Floating HUD collision avoidance */
+  .mdarker-music-minimized {
+    left: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 82px);
+    padding: 5px 10px 5px 5px;
+  }
+
+  .floating-support-wrap {
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  body:has(.mdarker-music-player) .floating-support-wrap {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .floating-support-drawer {
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-width: calc(100vw - 16px);
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    max-height: 75dvh;
+  }
+
+  /* Homepage Mobile App-Launcher Architecture */
+  .cyber-main-wrap {
+    padding-top: calc(var(--vi-nav-h, 56px) + 12px);
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .cyber-command-theater {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .cyber-wing-center {
+    order: 1;
+  }
+
+  .cyber-wing-left {
+    order: 2;
+  }
+
+  .cyber-wing-right {
+    order: 3;
+  }
+
+  .cyber-avatar-container {
+    width: 136px;
+    height: 136px;
+  }
+
+  .cyber-trust-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+  }
+
+  /* Free Fire & AOV Mobile Grids (fix desktop 3-col & 2-col overflow) */
+  .ff-cards-grid,
+  .aov-hype-grid,
+  .aov-games-grid,
+  .aov-steps-row,
+  .cyber-result-metrics-row {
+    grid-template-columns: 1fr !important;
+    gap: 14px;
+  }
+
+  .aov-taskbar-inner {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .aov-hero-banner {
+    padding: 20px 14px;
+    border-radius: 16px;
+  }
+
+  .aov-hero-title {
+    font-size: clamp(20px, 5.5vw, 26px);
+  }
+
+  .aov-wheel-container {
+    width: min(250px, 74vw);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  .aov-ticket-cta-wrap .aov-btn-get-ticket {
+    width: 100%;
+    justify-content: center;
+    padding: 13px 16px;
+    font-size: 13.5px;
+  }
+
+  .aov-spin-result-modal,
+  .aov-inventory-modal {
+    width: calc(100vw - 24px);
+    padding: 20px 14px;
+    max-height: 85dvh;
+    overflow-y: auto;
+  }
+
+  /* Quiz Leaderboard, TTS & Lookup Modals on Mobile */
+  .quiz-lb-modal,
+  .quiz-tts-modal,
+  .quiz-lookup-modal {
+    width: calc(100vw - 16px) !important;
+    max-height: 88dvh !important;
+  }
+
+  .quiz-lb-filters-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .quiz-lb-mode-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .quiz-lb-topic-select-wrap {
+    width: 100%;
+  }
+
+  .quiz-lb-topic-select-wrap select {
+    width: 100%;
+  }
+
+  .quiz-lb-podium-wrap {
+    min-height: 168px;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  /* Admin horizontal table scroll & wrapping nav groups */
+  .admin-group-links {
+    flex-wrap: wrap;
+  }
+
+  .vt-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* 5-Card Mobile App Grid (350px – 767px) & Keep Other Tabs Horizontal above 540px */
+@media (min-width: 350px) and (max-width: 767px) {
+  .cyber-services-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .cyber-services-grid > :nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .cyber-card-img {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+@media (max-width: 767px) and (min-width: 540px) {
+  .cyber-other-tabs-bar {
+    flex-direction: row;
+  }
+
+  .cyber-other-tab-btn {
+    width: auto;
+    flex: 1;
+  }
+}
+
+/* Compact Frameless Clock Status Card on Phones (<= 639px) */
+@media (max-width: 639px) {
+  .cyber-frameless-mini-cal {
+    display: none !important;
+  }
+
+  .cyber-frameless-clock-wrap {
+    padding: 10px 14px;
+    background: rgba(37, 37, 38, 0.78) !important;
+    border: 1px solid #3c3c3c !important;
+    border-radius: 10px;
+    max-width: 360px;
+  }
+
+  .cyber-frameless-clock-time {
+    font-size: clamp(28px, 8vw, 34px);
+  }
+}
+
+@media (max-width: 600px) {
+  .quiz-dashboard,
+  .quiz-card {
+    padding: 14px !important;
+  }
+
+  .quiz-top-bar {
+    height: auto;
+    min-height: 46px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .quiz-chapter-tag {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .aov-brand-sub {
+    display: none;
+  }
+
+  .aov-btn-get-ticket,
+  .aov-btn-inventory,
+  .aov-ticket-badge {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .quiz-bottom-controls {
+    gap: 8px;
+  }
+
+  .quiz-bottom-controls .quiz-btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+}
+
+/* Extra-Compact Phones (<= 389px & <= 349px) */
+@media (max-width: 389px) {
+  .cyber-name.cyber-name-giant {
+    font-size: 32px !important;
+  }
+
+  .cyber-card-cta {
+    padding: 7px 10px;
+    font-size: 11.5px;
+  }
+
+  .quiz-course-card {
+    padding: 10px;
+  }
+
+  .quiz-tts-speed-chips {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 359px) {
+  .cyber-trust-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 349px) {
+  .cyber-services-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. MOBILE LANDSCAPE OPTIMIZATION (max-height: 520px)
+   -------------------------------------------------------------------------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  :root,
+  [data-theme="dark"],
+  body.vthangios-dark {
+    --vi-nav-h: calc(46px + env(safe-area-inset-top));
+  }
+
+  .vsc-header {
+    height: 46px;
+  }
+
+  .quiz-image-svg {
+    max-height: 170px;
+  }
+
+  .quiz-lb-modal,
+  .quiz-tts-modal,
+  .quiz-lookup-modal,
+  .aov-spin-result-modal,
+  .aov-inventory-modal {
+    max-height: 90dvh !important;
   }
 }
