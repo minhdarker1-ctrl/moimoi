@@ -63,6 +63,39 @@ export function sanitizeMechanicalText(raw: string): string {
   // 7. Accuracy grades
   text = text.replace(/(?<![\p{L}\p{N}_])IT([0-9]{1,2})(?![\p{L}\p{N}_])/giu, "cấp chính xác I-T $1");
 
+  // 7b. Machine design symbols, Greek letters, formulas & units (Cơ sở thiết kế máy 2)
+  text = text.replace(/ψ\s*max|ψmax/giu, "pờ-xi mắc");
+  text = text.replace(/ψ\s*0|ψ0|ψo/giu, "pờ-xi không");
+  text = text.replace(/ψ/gu, "pờ-xi");
+  text = text.replace(/α1/gu, "an-pha 1");
+  text = text.replace(/α2/gu, "an-pha 2");
+  text = text.replace(/α/gu, "an-pha");
+  text = text.replace(/β1/gu, "bê-ta 1");
+  text = text.replace(/β2/gu, "bê-ta 2");
+  text = text.replace(/β/gu, "bê-ta");
+  text = text.replace(/γ/gu, "gam-ma");
+  text = text.replace(/Δ/gu, "đen-ta ");
+  text = text.replace(/ε/gu, "ép-xi-lon");
+  text = text.replace(/η/gu, "ê-ta");
+  text = text.replace(/μ/gu, "muy");
+  text = text.replace(/π/gu, "pi");
+  text = text.replace(/(?<![\p{L}\p{N}_])Zmin(?![\p{L}\p{N}_])/giu, "Zét min");
+  text = text.replace(/(?<![\p{L}\p{N}_])Zmax(?![\p{L}\p{N}_])/giu, "Zét mắc");
+  text = text.replace(/e\s*\^\s*\(?\s*f\s*(?:an-pha|α)\s*\)?/giu, "e mũ ép an-pha");
+  text = text.replace(/(?<![\p{L}\p{N}_])qm(?![\p{L}\p{N}_])/gu, "quy mờ");
+  text = text.replace(/²/gu, " bình phương");
+  text = text.replace(/³/gu, " lập phương");
+  text = text.replace(/·/gu, " nhân ");
+  text = text.replace(/≥/gu, " lớn hơn hoặc bằng ");
+  text = text.replace(/≤/gu, " nhỏ hơn hoặc bằng ");
+  text = text.replace(/≈/gu, " xấp xỉ ");
+  text = text.replace(/≠/gu, " khác ");
+  text = text.replace(/×/gu, " nhân ");
+  text = text.replace(/(\d+)\s*v\/p(?![\p{L}\p{N}_])/giu, "$1 vòng trên phút");
+  text = text.replace(/(\d+)\s*m\/s(?![\p{L}\p{N}_])/giu, "$1 mét trên giây");
+  text = text.replace(/(\d+)\s*kW(?![\p{L}\p{N}_])/giu, "$1 ki-lô-oát");
+  text = text.replace(/(\d+)\s*Nmm(?![\p{L}\p{N}_])/giu, "$1 niu-tơn mi-li-mét");
+
   // 8. Clean leftover LaTeX and extra whitespace
   text = text.replace(/[{}\\$]/g, " ");
   text = text.replace(/\s+/g, " ").trim();

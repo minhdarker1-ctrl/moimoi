@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" height="340" role="img" aria-label="Mặt cắt ngang cấu tạo dây đai thang">
+  <defs>
+    <pattern id="grid-vb" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#21262d" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="680" height="340" fill="#161b22"/>
+  <rect width="680" height="340" fill="url(#grid-vb)"/>
+  <text x="20" y="28" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">CẤU TẠO MẶT CẮT NGANG DÂY ĐAI THANG</text>
+
+  <!-- Trapezoid outer fabric wrap -->
+  <polygon points="180,82 500,82 436,262 244,262" fill="#1e293b" stroke="#e2e8f0" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Top tension rubber layer -->
+  <polygon points="190,90 490,90 472,144 208,144" fill="#252526"/>
+  <!-- Bottom compression rubber layer -->
+  <polygon points="216,178 464,178 432,254 248,254" fill="#0f172a"/>
+
+  <!-- Load-bearing cord layer (fiber band) & neutral axis x-x -->
+  <rect x="206" y="146" width="268" height="30" rx="4" fill="#334155" stroke="#38bdf8" stroke-width="1.5"/>
+  <circle cx="232" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="264" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="296" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="328" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="360" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="392" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="424" cy="161" r="7" fill="#f59e0b"/>
+  <circle cx="452" cy="161" r="7" fill="#f59e0b"/>
+
+  <!-- Neutral axis x-x -->
+  <line x1="125" y1="161" x2="555" y2="161" stroke="#4ec9b0" stroke-width="2" stroke-dasharray="10 5"/>
+  <text x="115" y="165" text-anchor="end" fill="#4ec9b0" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">Trục x–x</text>
+
+  <!-- Dimension & Callouts (neutral) -->
+  <text x="530" y="114" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12.5">1. Lớp cao su chịu kéo (đỉnh)</text>
+  <text x="530" y="165" fill="#f59e0b" font-family="Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700">2. Lớp sợi xếp / sợi bện</text>
+  <text x="530" y="218" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12.5">3. Lớp cao su chịu nén (đáy)</text>
+  <text x="340" y="294" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="12">Lớp vải bọc chịu ma sát bên ngoài (góc chêm 40°)</text>
+</svg>

@@ -30,3 +30,20 @@ test("sanitizeMechanicalText chuẩn hóa các thuật ngữ Lean Manufacturing"
   assert.ok(output.includes("Lít time"), "Chuẩn hóa Lead time");
   assert.ok(output.includes("J-I-T"), "Chuẩn hóa JIT");
 });
+
+test("sanitizeMechanicalText chuẩn hóa ký hiệu và công thức Cơ sở thiết kế máy 2", () => {
+  const input = "Hệ số trượt tương đối ψ0, ψmax và góc ôm α1 ≥ 120°, lực ly tâm qm·v², e^(fα), Zmin, vận tốc 15 m/s, 1450 v/p, công suất 5 kW, mômen 100 Nmm";
+  const output = sanitizeMechanicalText(input);
+
+  assert.ok(output.includes("pờ-xi không"), "Chuẩn hóa ψ0");
+  assert.ok(output.includes("pờ-xi mắc"), "Chuẩn hóa ψmax");
+  assert.ok(output.includes("an-pha 1"), "Chuẩn hóa α1");
+  assert.ok(output.includes("lớn hơn hoặc bằng"), "Chuẩn hóa ≥");
+  assert.ok(output.includes("quy mờ nhân v bình phương"), "Chuẩn hóa qm·v²");
+  assert.ok(output.includes("e mũ ép an-pha"), "Chuẩn hóa e^(fα)");
+  assert.ok(output.includes("Zét min"), "Chuẩn hóa Zmin");
+  assert.ok(output.includes("15 mét trên giây"), "Chuẩn hóa m/s");
+  assert.ok(output.includes("1450 vòng trên phút"), "Chuẩn hóa v/p");
+  assert.ok(output.includes("5 ki-lô-oát"), "Chuẩn hóa kW");
+  assert.ok(output.includes("100 niu-tơn mi-li-mét"), "Chuẩn hóa Nmm");
+});

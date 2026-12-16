@@ -8,7 +8,7 @@ export const revalidate = 60;
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "Trắc Nghiệm Ôn Tập & Ứng Dụng Khác - OTHER | MinSr",
-    description: "Ngân hàng 335 câu hỏi trắc nghiệm ôn tập Cơ khí & Công nghệ kim loại bám sát 100% đề cương Canvas cùng các tiện ích từ MinSr.",
+    description: "Hệ thống Smart Quiz Cơ khí 516 câu hỏi: Cơ Sở Thiết Kế Máy 2 (181 câu kèm hình vẽ & sổ tay công thức) và Công Nghệ Kim Loại (335 câu) từ MinSr.",
   };
 }
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" height="340" role="img" aria-label="Sơ đồ tự động căng đai bằng cơ cấu đàn hồi">
+  <defs>
+    <pattern id="grid-sp" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#21262d" stroke-width="1"/>
+    </pattern>
+    <marker id="arr-sp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ec9b0"/>
+    </marker>
+  </defs>
+  <rect width="680" height="340" fill="#161b22"/>
+  <rect width="680" height="340" fill="url(#grid-sp)"/>
+  <text x="20" y="28" fill="#8b949e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">SƠ ĐỒ CƠ CẤU CĂNG ĐAI — HÌNH 3</text>
+
+  <!-- Fixed anchor wall on left & slide rail -->
+  <rect x="52" y="135" width="16" height="145" rx="2" fill="#30363d" stroke="#64748b" stroke-width="1.5"/>
+  <rect x="68" y="256" width="290" height="14" rx="2" fill="#30363d" stroke="#64748b" stroke-width="1.5"/>
+  <text x="215" y="294" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12">Rãnh trượt đế động cơ</text>
+
+  <!-- Coiled spring -->
+  <polyline points="68,218 86,218 94,198 106,238 118,198 130,238 142,198 154,238 166,198 174,218 196,218"
+            fill="none" stroke="#f59e0b" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="170" y1="184" x2="115" y2="184" stroke="#4ec9b0" stroke-width="2.5" marker-end="url(#arr-sp)"/>
+  <text x="132" y="172" text-anchor="middle" fill="#f59e0b" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">Lực đàn hồi F</text>
+
+  <!-- Sliding motor base & Motor -->
+  <rect x="196" y="238" width="124" height="18" rx="3" fill="#475569" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="206" y="156" width="104" height="82" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
+  <circle cx="258" cy="196" r="14" fill="#0f172a" stroke="#4ec9b0" stroke-width="2.5"/>
+  <text x="258" y="142" text-anchor="middle" fill="#38bdf8" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">Động cơ</text>
+
+  <!-- Pulleys & Belt -->
+  <circle cx="258" cy="196" r="36" fill="none" stroke="#4ec9b0" stroke-width="3"/>
+  <circle cx="530" cy="176" r="78" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/>
+  <circle cx="530" cy="176" r="11" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="530" y="276" text-anchor="middle" fill="#38bdf8" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">Bánh bị dẫn (d2)</text>
+
+  <line x1="254" y1="160" x2="520" y2="99" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+  <line x1="262" y1="232" x2="536" y2="254" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+</svg>

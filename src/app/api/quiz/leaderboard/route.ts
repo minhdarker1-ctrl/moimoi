@@ -4,6 +4,7 @@ import { clientIp, rateLimit } from "@/lib/guard";
 import { LeaderboardSubmitPayload } from "@/types/leaderboard";
 import { sanitizeUserName, validateLeaderboardPayload } from "@/lib/leaderboardUtils";
 import { QUIZ_TOPICS } from "@/data/quizBank";
+import { ALL_QUIZ_TOPICS } from "@/data/cstm2QuizBank";
 
 export const runtime = "nodejs";
 
@@ -12,14 +13,19 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get("mode") || "exam";
     const topicId = searchParams.get("topicId") || "all";
+    const courseId = searchParams.get("courseId") || "";
     const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "50", 10), 1), 100);
 
-    const where: Record<string, string> = {};
+    const where: Record<string, unknown> = {};
     if (mode && mode !== "all") {
       where.mode = mode;
     }
-    if (topicId && topicId !== "all") {
+    if (topicId && topicId !== "all" && topicId !== "cstm2_all") {
       where.topicId = topicId;
+    } else if (courseId === "cstm2" || topicId === "cstm2_all") {
+      where.topicId = { startsWith: "cstm2_" };
+    } else if (courseId === "cnkl") {
+      where.NOT = { topicId: { startsWith: "cstm2_" } };
     }
 
     const [records, totalCount] = await Promise.all([
@@ -92,12 +98,19 @@ export async function POST(req: NextRequest) {
     const correct = Math.min(Math.max(Math.round(Number(body.correctCount)), 0), total);
     const scorePct = Math.round((correct / total) * 100);
     const timeSpent = Math.min(Math.max(Math.round(Number(body.timeSpentSeconds)), 1), 86_400);
-    const mode = ["exam", "practice", "flashcard"].includes(body.mode) ? body.mode : "exam";
+    const mode = ["exam", "practice", "smart", "flashcard"].includes(body.mode)
+      ? body.mode
+      : "exam";
 
     const rawTopicId = typeof body.topicId === "string" ? body.topicId : "all";
-    const matchedTopic = QUIZ_TOPICS.find((t) => t.id === rawTopicId);
+    const matchedTopic =
+      ALL_QUIZ_TOPICS.find((t) => t.id === rawTopicId) ||
+      QUIZ_TOPICS.find((t) => t.id === rawTopicId);
     const specialTopics: Record<string, string> = {
       all: "Toàn Bộ Ngân Hàng",
+      cstm2_all: "CSTM2: Toàn Bộ 181 Câu",
+      cstm2_visual: "CSTM2: Câu Hỏi Kèm Hình Vẽ & Biểu Đồ",
+      cstm2_calc: "CSTM2: Câu Hỏi Tính Toán & Công Thức",
       bookmarks: "Câu Hỏi Đánh Dấu",
       mistakes: "Sổ Tay Lỗi Sai",
     };

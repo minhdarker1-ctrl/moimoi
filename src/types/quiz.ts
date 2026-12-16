@@ -15,6 +15,11 @@ export interface QuizQuestion {
   explanation?: string;
   hint?: string;
   difficulty?: "easy" | "medium" | "hard";
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCaption?: string;
+  isCalculation?: boolean;
+  lockOptionOrder?: boolean;
 }
 
 export interface QuizTopic {
@@ -26,7 +31,41 @@ export interface QuizTopic {
   count: number;
 }
 
-export type QuizMode = "practice" | "exam" | "mistakes" | "flashcard";
+export type QuizMode = "smart" | "practice" | "exam" | "mistakes" | "flashcard";
+
+export interface QuestionMasteryRecord {
+  correctStreak: number;
+  correctCount: number;
+  wrongCount: number;
+  lastSeenAt: number;
+}
+
+export type MasteryMap = Record<number, QuestionMasteryRecord>;
+
+export interface FormulaCheatItem {
+  label: string;
+  formula: string;
+  note?: string;
+}
+
+export interface FormulaCheatGroup {
+  id: string;
+  title: string;
+  icon: string;
+  items: FormulaCheatItem[];
+}
+
+export interface QuizCourse {
+  id: "cstm2" | "cnkl";
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  badge: string;
+  icon: string;
+  topics: QuizTopic[];
+  questions: QuizQuestion[];
+  cheatSheet?: FormulaCheatGroup[];
+}
 
 export interface QuizResult {
   totalQuestions: number;

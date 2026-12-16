@@ -257,6 +257,9 @@ class QuizTTSController {
     settings: TTSSettings
   ): Promise<void> {
     let speech = `Câu hỏi: ${question.question}`;
+    if (question.imageCaption) {
+      speech += `. Hình minh họa: ${question.imageCaption}`;
+    }
 
     if (scope === "question_and_options" && question.options && question.options.length > 0) {
       const letters = ["A", "B", "C", "D"];

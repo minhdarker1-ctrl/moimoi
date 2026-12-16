@@ -1,10 +1,27 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { QuizQuestion, QuizMode, QuizTopic, QuizResult } from "@/types/quiz";
-import { QUIZ_TOPICS, MECHANICAL_QUIZ_QUESTIONS } from "@/data/quizBank";
+import {
+  QuizQuestion,
+  QuizMode,
+  QuizResult,
+  MasteryMap,
+} from "@/types/quiz";
+import {
+  QUIZ_COURSES,
+  ALL_QUIZ_TOPICS,
+  CSTM2_CHEATSHEET,
+} from "@/data/cstm2QuizBank";
 import { TTSSettings, TTSSpeed, TTSStatus } from "@/types/tts";
 import { quizTTS, DEFAULT_TTS_SETTINGS } from "@/lib/ttsClient";
+import {
+  computeChapterBreakdown,
+  computeMasteryStats,
+  selectSmartQuestions,
+  shuffleQuestionOptionsSafe,
+  updateMasteryRecord,
+} from "@/lib/smartQuizUtils";
+import QuizImageViewer from "./QuizImageViewer";
 import QuizLeaderboardModal from "./QuizLeaderboardModal";
 import { LeaderboardSubmitPayload } from "@/types/leaderboard";
 
@@ -84,20 +101,43 @@ function playSound(type: "correct" | "wrong" | "finish" | "click") {
   }
 }
 
+function getCourseStorageKeys(courseId: "cstm2" | "cnkl") {
+  if (courseId === "cnkl") {
+    return {
+      bookmarks: "minsr_quiz_bookmarks",
+      mistakes: "minsr_quiz_mistakes",
+      mastery: "minsr_quiz_cnkl_mastery",
+    };
+  }
+  return {
+    bookmarks: "minsr_quiz_cstm2_bookmarks",
+    mistakes: "minsr_quiz_cstm2_mistakes",
+    mastery: "minsr_quiz_cstm2_mastery",
+  };
+}
+
 export default function QuizMaster() {
   const [mounted, setMounted] = useState(false);
 
-  // Storage states
+  // Course & storage states
+  const [courseId, setCourseId] = useState<"cstm2" | "cnkl">("cstm2");
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [mistakes, setMistakes] = useState<number[]>([]);
+  const [masteryMap, setMasteryMap] = useState<MasteryMap>({});
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   // Config lobby states
-  const [selectedTopic, setSelectedTopic] = useState<string>("all");
-  const [mode, setMode] = useState<QuizMode>("practice");
+  const [selectedTopic, setSelectedTopic] = useState<string>("cstm2_all");
+  const [mode, setMode] = useState<QuizMode>("smart");
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(true);
   const [shuffleOptions, setShuffleOptions] = useState<boolean>(false);
+
+  // Hints & Formula Lookup modal states
+  const [revealedHints, setRevealedHints] = useState<Record<number, boolean>>({});
+  const [showLookupModal, setShowLookupModal] = useState<boolean>(false);
+  const [lookupTab, setLookupTab] = useState<"formulas" | "search">("formulas");
+  const [lookupQuery, setLookupQuery] = useState<string>("");
 
   // Playing states
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -146,13 +186,21 @@ export default function QuizMaster() {
   useEffect(() => {
     setMounted(true);
     try {
-      const bm = JSON.parse(localStorage.getItem("minsr_quiz_bookmarks") || "[]");
-      const mis = JSON.parse(localStorage.getItem("minsr_quiz_mistakes") || "[]");
+      const savedCourse = localStorage.getItem("minsr_quiz_active_course");
+      const activeCId: "cstm2" | "cnkl" = savedCourse === "cnkl" ? "cnkl" : "cstm2";
+      const keys = getCourseStorageKeys(activeCId);
+      const bm = JSON.parse(localStorage.getItem(keys.bookmarks) || "[]");
+      const mis = JSON.parse(localStorage.getItem(keys.mistakes) || "[]");
+      const mas = JSON.parse(localStorage.getItem(keys.mastery) || "{}");
       const snd = localStorage.getItem("minsr_quiz_sound") !== "false";
       const savedTts = localStorage.getItem("minsr_quiz_tts_settings");
       const savedName = localStorage.getItem("minsr_quiz_user_name") || "";
-      setBookmarks(bm);
-      setMistakes(mis);
+
+      setCourseId(activeCId);
+      setSelectedTopic(activeCId === "cstm2" ? "cstm2_all" : "all");
+      setBookmarks(Array.isArray(bm) ? bm : []);
+      setMistakes(Array.isArray(mis) ? mis : []);
+      setMasteryMap(mas && typeof mas === "object" ? mas : {});
       setSoundEnabled(snd);
       if (savedName) {
         setUserName(savedName);
@@ -199,19 +247,59 @@ export default function QuizMaster() {
     });
   };
 
-  // Save changes
+  // Save changes per active course
   const saveBookmarks = (newBm: number[]) => {
     setBookmarks(newBm);
     try {
-      localStorage.setItem("minsr_quiz_bookmarks", JSON.stringify(newBm));
+      const keys = getCourseStorageKeys(courseId);
+      localStorage.setItem(keys.bookmarks, JSON.stringify(newBm));
     } catch {}
   };
 
   const saveMistakes = (newMis: number[]) => {
     setMistakes(newMis);
     try {
-      localStorage.setItem("minsr_quiz_mistakes", JSON.stringify(newMis));
+      const keys = getCourseStorageKeys(courseId);
+      localStorage.setItem(keys.mistakes, JSON.stringify(newMis));
     } catch {}
+  };
+
+  const recordAnswerMastery = useCallback(
+    (qId: number, isCorrect: boolean) => {
+      setMasteryMap((prev) => {
+        const next: MasteryMap = {
+          ...prev,
+          [qId]: updateMasteryRecord(prev[qId], isCorrect),
+        };
+        try {
+          const keys = getCourseStorageKeys(courseId);
+          localStorage.setItem(keys.mastery, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    },
+    [courseId]
+  );
+
+  const switchCourse = (nextCourseId: "cstm2" | "cnkl") => {
+    if (nextCourseId === courseId) return;
+    if (soundEnabled) playSound("click");
+    setCourseId(nextCourseId);
+    setSelectedTopic(nextCourseId === "cstm2" ? "cstm2_all" : "all");
+    try {
+      localStorage.setItem("minsr_quiz_active_course", nextCourseId);
+      const keys = getCourseStorageKeys(nextCourseId);
+      const bm = JSON.parse(localStorage.getItem(keys.bookmarks) || "[]");
+      const mis = JSON.parse(localStorage.getItem(keys.mistakes) || "[]");
+      const mas = JSON.parse(localStorage.getItem(keys.mastery) || "{}");
+      setBookmarks(Array.isArray(bm) ? bm : []);
+      setMistakes(Array.isArray(mis) ? mis : []);
+      setMasteryMap(mas && typeof mas === "object" ? mas : {});
+    } catch {
+      setBookmarks([]);
+      setMistakes([]);
+      setMasteryMap({});
+    }
   };
 
   const handleSaveUserName = (name: string) => {
@@ -239,48 +327,71 @@ export default function QuizMaster() {
     }
   };
 
+  const activeCourse = useMemo(
+    () => QUIZ_COURSES.find((c) => c.id === courseId) || QUIZ_COURSES[0],
+    [courseId]
+  );
+
+  const masteryStats = useMemo(
+    () => computeMasteryStats(activeCourse.questions, masteryMap),
+    [activeCourse.questions, masteryMap]
+  );
+
   // Filter available questions based on topic or special list
   const availableQuestions = useMemo(() => {
+    const courseQs = activeCourse.questions;
     if (selectedTopic === "bookmarks") {
-      return MECHANICAL_QUIZ_QUESTIONS.filter((q) => bookmarks.includes(q.id));
+      return courseQs.filter((q) => bookmarks.includes(q.id));
     }
     if (selectedTopic === "mistakes") {
-      return MECHANICAL_QUIZ_QUESTIONS.filter((q) => mistakes.includes(q.id));
+      return courseQs.filter((q) => mistakes.includes(q.id));
     }
-    if (selectedTopic === "all") {
-      return MECHANICAL_QUIZ_QUESTIONS;
+    if (selectedTopic === "all" || selectedTopic === "cstm2_all") {
+      return courseQs;
     }
-    return MECHANICAL_QUIZ_QUESTIONS.filter((q) => q.chapterId === selectedTopic);
-  }, [selectedTopic, bookmarks, mistakes]);
+    if (selectedTopic === "cstm2_visual") {
+      return courseQs.filter((q) => Boolean(q.imageUrl));
+    }
+    if (selectedTopic === "cstm2_calc") {
+      return courseQs.filter(
+        (q) =>
+          Boolean(q.isCalculation) ||
+          q.chapterId === "cstm2_ch2" ||
+          q.chapterId === "cstm2_ch4"
+      );
+    }
+    return courseQs.filter((q) => q.chapterId === selectedTopic);
+  }, [activeCourse.questions, selectedTopic, bookmarks, mistakes]);
 
   // Start Quiz
   const startQuiz = useCallback(
-    (customQuestions?: QuizQuestion[]) => {
+    (customQuestions?: QuizQuestion[], overrideMode?: QuizMode) => {
+      const effectiveMode = overrideMode || mode;
       let pool = customQuestions ? [...customQuestions] : [...availableQuestions];
       if (pool.length === 0) return;
 
-      if (shuffleQuestions) {
-        pool = [...pool].sort(() => Math.random() - 0.5);
+      const desiredCount =
+        questionCount > 0 && questionCount < pool.length
+          ? questionCount
+          : pool.length;
+
+      if (effectiveMode === "smart" && !customQuestions) {
+        pool = selectSmartQuestions(pool, masteryMap, mistakes, desiredCount);
+      } else {
+        if (shuffleQuestions) {
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+        }
+        if (desiredCount < pool.length) {
+          pool = pool.slice(0, desiredCount);
+        }
       }
 
-      if (questionCount > 0 && questionCount < pool.length) {
-        pool = pool.slice(0, questionCount);
-      }
-
-      // Shuffle options if enabled
+      // Safely shuffle options while locking diagram/coupled choices
       if (shuffleOptions) {
-        pool = pool.map((q) => {
-          const originalCorrectAnswer = q.options[q.correctIndex];
-          const shuffledOpts = [...q.options].sort(() => Math.random() - 0.5);
-          const newCorrectIndex = shuffledOpts.indexOf(originalCorrectAnswer);
-          return {
-            ...q,
-            options: shuffledOpts,
-            correctIndex: newCorrectIndex,
-            correctAnswer: originalCorrectAnswer,
-            correctAnswerLetter: String.fromCharCode(65 + newCorrectIndex),
-          };
-        });
+        pool = pool.map((q) => shuffleQuestionOptionsSafe(q));
       }
 
       clearFeedbackTimer();
@@ -289,6 +400,7 @@ export default function QuizMaster() {
       setCurrentIndex(0);
       setUserAnswers({});
       setRevealedQuestions({});
+      setRevealedHints({});
       setIsCardFlipped(false);
       setIsPlaying(true);
       setIsFinished(false);
@@ -297,7 +409,7 @@ export default function QuizMaster() {
       setSubmittedRank(null);
       setSubmissionMessage(null);
 
-      if (mode === "exam") {
+      if (effectiveMode === "exam") {
         const timeNeeded = Math.max(pool.length * 60, 5 * 60); // 1 min/question or min 5 mins
         setExamTotalSeconds(timeNeeded);
         setExamSecondsLeft(timeNeeded);
@@ -305,7 +417,17 @@ export default function QuizMaster() {
 
       if (soundEnabled) playSound("click");
     },
-    [availableQuestions, shuffleQuestions, shuffleOptions, questionCount, mode, soundEnabled, clearFeedbackTimer]
+    [
+      availableQuestions,
+      masteryMap,
+      mistakes,
+      shuffleQuestions,
+      shuffleOptions,
+      questionCount,
+      mode,
+      soundEnabled,
+      clearFeedbackTimer,
+    ]
   );
 
   const finishQuizRef = useRef<() => void>(() => {});
@@ -382,18 +504,27 @@ export default function QuizMaster() {
     };
   }, [currentIndex, isPlaying, isFinished, ttsSettings.autoReadQuestion, ttsSettings.scope, ttsSettings.speed, clearFeedbackTimer]);
 
+  // Toggle Hint Helper
+  const toggleCurrentHint = useCallback(() => {
+    if (!currentQ?.hint) return;
+    if (soundEnabled) playSound("click");
+    setRevealedHints((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }));
+  }, [currentQ, soundEnabled]);
+
   // Select Option Handler
   const handleSelectOption = (optIndex: number) => {
     if (!currentQ || isFinished) return;
+    if (optIndex < 0 || optIndex >= currentQ.options.length) return;
 
-    if (mode === "practice") {
-      // In practice mode, lock once chosen
+    if (mode === "practice" || mode === "smart") {
+      // In practice/smart mode, lock once chosen
       if (revealedQuestions[currentQ.id]) return;
 
       setUserAnswers((prev) => ({ ...prev, [currentQ.id]: optIndex }));
       setRevealedQuestions((prev) => ({ ...prev, [currentQ.id]: true }));
 
       const isCorrect = optIndex === currentQ.correctIndex;
+      recordAnswerMastery(currentQ.id, isCorrect);
       if (isCorrect) {
         if (soundEnabled) playSound("correct");
         // Remove from mistakes if previously wrong
@@ -434,7 +565,7 @@ export default function QuizMaster() {
       if (soundEnabled) playSound("click");
       setCurrentIndex((prev) => prev + 1);
       setIsCardFlipped(false);
-    } else if (mode === "practice") {
+    } else if (mode === "practice" || mode === "smart") {
       finishQuiz();
     }
   };
@@ -454,6 +585,7 @@ export default function QuizMaster() {
     handlePrev,
     togglePlayCurrentQuestion,
     playExplanationAudio,
+    toggleCurrentHint,
   });
   kbHandlersRef.current = {
     handleSelectOption,
@@ -461,6 +593,7 @@ export default function QuizMaster() {
     handlePrev,
     togglePlayCurrentQuestion,
     playExplanationAudio,
+    toggleCurrentHint,
   };
 
   // Keyboard Shortcuts Handler
@@ -478,7 +611,7 @@ export default function QuizMaster() {
       if (["1", "2", "3", "4"].includes(key)) {
         e.preventDefault();
         const optIdx = parseInt(key, 10) - 1;
-        if (mode === "practice" || mode === "exam") {
+        if (mode === "practice" || mode === "smart" || mode === "exam") {
           kbHandlersRef.current.handleSelectOption(optIdx);
         }
         return;
@@ -488,9 +621,16 @@ export default function QuizMaster() {
       if (["a", "b", "c", "d"].includes(key)) {
         e.preventDefault();
         const map: Record<string, number> = { a: 0, b: 1, c: 2, d: 3 };
-        if (mode === "practice" || mode === "exam") {
+        if (mode === "practice" || mode === "smart" || mode === "exam") {
           kbHandlersRef.current.handleSelectOption(map[key]);
         }
+        return;
+      }
+
+      // Key H: Toggle hint
+      if (key === "h") {
+        e.preventDefault();
+        kbHandlersRef.current.toggleCurrentHint();
         return;
       }
 
@@ -534,14 +674,25 @@ export default function QuizMaster() {
     setIsPlaying(false);
     if (soundEnabled) playSound("finish");
 
-    // Process all exam answers and save mistakes
+    // Process all exam answers, save mistakes & batch mastery
     if (mode === "exam") {
       const newMistakes = [...mistakes];
-      activeQuestionList.forEach((q) => {
-        const selected = userAnswers[q.id];
-        if (selected !== q.correctIndex && !newMistakes.includes(q.id)) {
-          newMistakes.push(q.id);
-        }
+      setMasteryMap((prev) => {
+        const next: MasteryMap = { ...prev };
+        activeQuestionList.forEach((q) => {
+          const selected = userAnswers[q.id];
+          if (selected === undefined) return;
+          const isOk = selected === q.correctIndex;
+          next[q.id] = updateMasteryRecord(next[q.id], isOk);
+          if (!isOk && !newMistakes.includes(q.id)) {
+            newMistakes.push(q.id);
+          }
+        });
+        try {
+          const keys = getCourseStorageKeys(courseId);
+          localStorage.setItem(keys.mastery, JSON.stringify(next));
+        } catch {}
+        return next;
       });
       saveMistakes(newMistakes);
     }
@@ -604,13 +755,19 @@ export default function QuizMaster() {
 
     const payload: LeaderboardSubmitPayload = {
       userName: trimmedName,
-      mode: mode === "exam" ? "exam" : "practice",
+      mode: mode === "exam" ? "exam" : mode === "smart" ? "smart" : "practice",
       scorePercentage: results.scorePercentage,
       totalQuestions: results.totalQuestions,
       correctCount: results.correctCount,
       timeSpentSeconds: Math.max(1, results.timeSpentSeconds),
       topicId: selectedTopic,
-      topicTitle: QUIZ_TOPICS.find((t) => t.id === selectedTopic)?.title || (selectedTopic === "all" ? "Toàn bộ ngân hàng" : selectedTopic),
+      topicTitle:
+        ALL_QUIZ_TOPICS.find((t) => t.id === selectedTopic)?.title ||
+        (selectedTopic === "cstm2_all"
+          ? "CSTM2: Toàn Bộ 181 Câu"
+          : selectedTopic === "all"
+          ? "CNKL: Toàn Bộ 335 Câu"
+          : selectedTopic),
     };
 
     try {
@@ -821,6 +978,157 @@ export default function QuizMaster() {
     );
   };
 
+  // Formula Cheatsheet & Quick Bank Search Modal
+  const renderLookupModal = () => {
+    if (!showLookupModal) return null;
+    const normQuery = lookupQuery.trim().toLowerCase();
+    const searchMatches =
+      normQuery.length >= 2
+        ? activeCourse.questions
+            .filter(
+              (q) =>
+                q.question.toLowerCase().includes(normQuery) ||
+                q.options.some((o) => o.toLowerCase().includes(normQuery)) ||
+                (q.explanation || "").toLowerCase().includes(normQuery)
+            )
+            .slice(0, 30)
+        : [];
+    const cheatGroups =
+      courseId === "cstm2"
+        ? activeCourse.cheatSheet || CSTM2_CHEATSHEET
+        : activeCourse.cheatSheet || [];
+
+    return (
+      <div className="quiz-tts-modal-overlay" onClick={() => setShowLookupModal(false)}>
+        <div
+          className="quiz-tts-modal quiz-lookup-modal"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="quiz-tts-modal-header">
+            <div className="quiz-tts-modal-title">
+              <i className="fa-solid fa-magnifying-glass-chart" />
+              <span>Tra Cứu Nhanh &amp; Sổ Tay Công Thức ({activeCourse.shortTitle})</span>
+            </div>
+            <button
+              type="button"
+              className="quiz-tts-modal-close"
+              onClick={() => setShowLookupModal(false)}
+              title="Đóng cửa sổ tra cứu"
+            >
+              <i className="fa-solid fa-xmark" />
+            </button>
+          </div>
+
+          <div className="quiz-lookup-tabs">
+            <button
+              type="button"
+              className={`quiz-lookup-tab ${lookupTab === "formulas" ? "active" : ""}`}
+              onClick={() => setLookupTab("formulas")}
+            >
+              <i className="fa-solid fa-square-root-variable" /> Sổ tay công thức &amp; Bảng tra
+            </button>
+            <button
+              type="button"
+              className={`quiz-lookup-tab ${lookupTab === "search" ? "active" : ""}`}
+              onClick={() => setLookupTab("search")}
+            >
+              <i className="fa-solid fa-magnifying-glass" /> Tìm trong {activeCourse.questions.length} câu
+            </button>
+          </div>
+
+          <div className="quiz-tts-modal-body quiz-lookup-body">
+            {lookupTab === "formulas" ? (
+              cheatGroups.length > 0 ? (
+                <div className="quiz-cheat-groups">
+                  {cheatGroups.map((grp) => (
+                    <div key={grp.id} className="quiz-cheat-card">
+                      <div className="quiz-cheat-card-head">
+                        <i className={grp.icon} />
+                        <strong>{grp.title}</strong>
+                      </div>
+                      <div className="quiz-cheat-items">
+                        {grp.items.map((item, idx) => (
+                          <div key={idx} className="quiz-cheat-row">
+                            <span className="quiz-cheat-label">{item.label}</span>
+                            <code className="quiz-cheat-formula">{item.formula}</code>
+                            {item.note && <span className="quiz-cheat-note">{item.note}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="quiz-lookup-empty">
+                  <i className="fa-solid fa-circle-info" />
+                  <p>Môn học này chưa có bảng tóm tắt công thức riêng. Hãy chuyển sang tab Tìm kiếm để tra nhanh toàn bộ câu hỏi &amp; đáp án.</p>
+                </div>
+              )
+            ) : (
+              <div className="quiz-search-pane">
+                <div className="quiz-search-input-wrap">
+                  <i className="fa-solid fa-magnifying-glass" />
+                  <input
+                    type="text"
+                    placeholder="Nhập từ khóa (VD: góc ôm, Zmin, lực căng, P0, xích ống con lăn...)"
+                    value={lookupQuery}
+                    onChange={(e) => setLookupQuery(e.target.value)}
+                    autoFocus
+                  />
+                  {lookupQuery && (
+                    <button
+                      type="button"
+                      className="quiz-search-clear"
+                      onClick={() => setLookupQuery("")}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {normQuery.length < 2 ? (
+                  <div className="quiz-lookup-empty">
+                    <i className="fa-regular fa-keyboard" />
+                    <p>Gõ ít nhất 2 ký tự để tìm tức thì trong đề, phương án và giải thích.</p>
+                  </div>
+                ) : searchMatches.length === 0 ? (
+                  <div className="quiz-lookup-empty">
+                    <i className="fa-regular fa-face-meh" />
+                    <p>Không tìm thấy câu hỏi nào khớp với &ldquo;{lookupQuery}&rdquo;.</p>
+                  </div>
+                ) : (
+                  <div className="quiz-search-results">
+                    <div className="quiz-search-count">
+                      Hiển thị {searchMatches.length} kết quả khớp nhất:
+                    </div>
+                    {searchMatches.map((q) => (
+                      <div key={q.id} className="quiz-search-hit">
+                        <div className="quiz-search-hit-meta">
+                          <span>Câu #{q.id}</span>
+                          <span>{q.chapterTitle}</span>
+                        </div>
+                        <p className="quiz-search-hit-q">{q.question}</p>
+                        <div className="quiz-search-hit-ans">
+                          <i className="fa-solid fa-check text-green" />
+                          <span>
+                            <strong>{q.correctAnswerLetter}.</strong> {q.correctAnswer}
+                          </span>
+                        </div>
+                        {q.explanation && (
+                          <p className="quiz-search-hit-exp">{q.explanation}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (!mounted) {
     return (
       <div className="cyber-quiz-loading">
@@ -844,6 +1152,11 @@ export default function QuizMaster() {
         ? { title: "KHÁ!", color: "#f59e0b", badge: "🥈 ĐẠT YÊU CẦU" }
         : { title: "CẦN CỐ GẮNG!", color: "#f43f5e", badge: "⚠️ CẦN ÔN LẠI" };
 
+    const chapterBreakdown = computeChapterBreakdown(
+      activeQuestionList,
+      userAnswers,
+      ALL_QUIZ_TOPICS
+    );
     const filteredReviewQuestions = activeQuestionList.filter((q) => {
       const isCorrect = userAnswers[q.id] === q.correctIndex;
       if (reviewFilter === "wrong") return !isCorrect;
@@ -886,6 +1199,40 @@ export default function QuizMaster() {
             </div>
           </div>
 
+          {/* Chapter Accuracy Breakdown */}
+          {chapterBreakdown.length > 0 && (
+            <div className="quiz-chapter-breakdown">
+              <div className="quiz-cb-header">
+                <i className="fa-solid fa-chart-simple text-blue" />
+                <span>Phân tích theo chương (từ yếu đến vững)</span>
+              </div>
+              <div className="quiz-cb-list">
+                {chapterBreakdown.map((ch) => (
+                  <div key={ch.chapterId} className="quiz-cb-row">
+                    <div className="quiz-cb-row-top">
+                      <span className="quiz-cb-title">{ch.chapterTitle}</span>
+                      <span
+                        className={`quiz-cb-stat ${
+                          ch.accuracy < 60 ? "weak" : ch.accuracy < 80 ? "mid" : "good"
+                        }`}
+                      >
+                        {ch.correct}/{ch.total} ({ch.accuracy}%)
+                      </span>
+                    </div>
+                    <div className="quiz-cb-track">
+                      <div
+                        className={`quiz-cb-fill ${
+                          ch.accuracy < 60 ? "weak" : ch.accuracy < 80 ? "mid" : "good"
+                        }`}
+                        style={{ width: `${ch.accuracy}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Action buttons */}
           <div className="cyber-result-actions-row">
             <button
@@ -904,11 +1251,11 @@ export default function QuizMaster() {
                   const wrongPool = activeQuestionList.filter((q) =>
                     results.wrongQuestionIds.includes(q.id)
                   );
-                  setMode("practice");
-                  startQuiz(wrongPool);
+                  setMode("smart");
+                  startQuiz(wrongPool, "smart");
                 }}
               >
-                <i className="fa-solid fa-bolt" /> Ôn {results.wrongQuestionIds.length} Câu Vừa Sai
+                <i className="fa-solid fa-brain" /> Ôn Thông Minh {results.wrongQuestionIds.length} Câu Yếu
               </button>
             )}
 
@@ -1059,6 +1406,15 @@ export default function QuizMaster() {
 
                   <p className="cyber-rc-question">{q.question}</p>
 
+                  {q.imageUrl && (
+                    <QuizImageViewer
+                      imageUrl={q.imageUrl}
+                      imageAlt={q.imageAlt}
+                      imageCaption={q.imageCaption}
+                      compact
+                    />
+                  )}
+
                   <div className="cyber-rc-options">
                     {q.options.map((optText, oIdx) => {
                       const isUserChoice = selectedOpt === oIdx;
@@ -1097,10 +1453,12 @@ export default function QuizMaster() {
           isOpen={showLeaderboardModal}
           onClose={() => setShowLeaderboardModal(false)}
           currentUserName={userName}
-          defaultMode={mode === "exam" ? "exam" : "practice"}
+          defaultMode={mode === "exam" ? "exam" : mode === "smart" ? "smart" : "practice"}
+          courseId={courseId}
         />
 
-        {/* Edge-TTS Audio Settings Modal & Floating Toast */}
+        {/* Lookup & Formula Cheatsheet + Edge-TTS Audio Settings Modal */}
+        {renderLookupModal()}
         {renderTtsModal()}
         {renderTtsToast()}
       </div>
@@ -1133,6 +1491,7 @@ export default function QuizMaster() {
 
           <div className="quiz-top-center">
             <span className="quiz-mode-tag">
+              {mode === "smart" && "🧠 Thông minh"}
               {mode === "practice" && "Luyện tập"}
               {mode === "exam" && "Thi thử"}
               {mode === "flashcard" && "Flashcard"}
@@ -1150,6 +1509,17 @@ export default function QuizMaster() {
                 <span>{formatTime(examSecondsLeft)}</span>
               </div>
             )}
+
+            {/* Formula Lookup & Search Trigger */}
+            <button
+              type="button"
+              className={`quiz-tool-btn ${showLookupModal ? "active" : ""}`}
+              onClick={() => setShowLookupModal(true)}
+              title="Tra cứu công thức & tìm kiếm câu hỏi"
+              aria-label="Tra cứu công thức"
+            >
+              <i className="fa-solid fa-square-root-variable" />
+            </button>
 
             {/* Leaderboard Trophy Trigger */}
             <button
@@ -1244,6 +1614,14 @@ export default function QuizMaster() {
                   </button>
                 </div>
                 <p className="cyber-fc-question">{currentQ.question}</p>
+                {currentQ.imageUrl && (
+                  <QuizImageViewer
+                    imageUrl={currentQ.imageUrl}
+                    imageAlt={currentQ.imageAlt}
+                    imageCaption={currentQ.imageCaption}
+                    compact
+                  />
+                )}
                 <div className="cyber-fc-options-preview">
                   {currentQ.options.map((opt, idx) => (
                     <div key={idx} className="cyber-fc-opt-item">
@@ -1304,6 +1682,7 @@ export default function QuizMaster() {
                 type="button"
                 className="quiz-btn danger"
                 onClick={() => {
+                  recordAnswerMastery(currentQ.id, false);
                   if (!mistakes.includes(currentQ.id)) {
                     saveMistakes([...mistakes, currentQ.id]);
                   }
@@ -1317,6 +1696,7 @@ export default function QuizMaster() {
                 type="button"
                 className="quiz-btn success"
                 onClick={() => {
+                  recordAnswerMastery(currentQ.id, true);
                   if (mistakes.includes(currentQ.id)) {
                     saveMistakes(mistakes.filter((id) => id !== currentQ.id));
                   }
@@ -1344,6 +1724,17 @@ export default function QuizMaster() {
               <div className="quiz-question-header-row">
                 <h2 className="quiz-question-title">{currentQ.question}</h2>
                 <div className="quiz-question-audio-actions">
+                  {currentQ.hint && (
+                    <button
+                      type="button"
+                      className={`quiz-hint-btn ${revealedHints[currentQ.id] ? "active" : ""}`}
+                      onClick={toggleCurrentHint}
+                      title="Xem gợi ý / công thức (Phím H)"
+                    >
+                      <i className="fa-solid fa-lightbulb" />
+                      <span>Gợi ý</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`quiz-tts-play-btn ${ttsStatus === "playing" ? "playing" : ttsStatus === "loading" ? "loading" : ""}`}
@@ -1371,6 +1762,21 @@ export default function QuizMaster() {
                   </button>
                 </div>
               </div>
+
+              {currentQ.imageUrl && (
+                <QuizImageViewer
+                  imageUrl={currentQ.imageUrl}
+                  imageAlt={currentQ.imageAlt}
+                  imageCaption={currentQ.imageCaption}
+                />
+              )}
+
+              {currentQ.hint && revealedHints[currentQ.id] && (
+                <div className="quiz-hint-callout">
+                  <i className="fa-solid fa-wand-magic-sparkles" />
+                  <span><strong>Gợi ý nhanh:</strong> {currentQ.hint}</span>
+                </div>
+              )}
             </div>
 
             {/* 4 Streamlined Options */}
@@ -1378,9 +1784,10 @@ export default function QuizMaster() {
               {currentQ.options.map((optText, idx) => {
                 const isSelected = selectedOption === idx;
                 const isRight = idx === currentQ.correctIndex;
+                const isImmediateFeedback = mode === "practice" || mode === "smart";
                 let optStyle = "quiz-opt-btn";
 
-                if (mode === "practice" && isAnswered) {
+                if (isImmediateFeedback && isAnswered) {
                   if (isRight) {
                     optStyle += " is-correct";
                   } else if (isSelected && !isRight) {
@@ -1398,15 +1805,15 @@ export default function QuizMaster() {
                     type="button"
                     className={optStyle}
                     onClick={() => handleSelectOption(idx)}
-                    disabled={mode === "practice" && isAnswered}
+                    disabled={isImmediateFeedback && isAnswered}
                   >
                     <span className="quiz-opt-letter">{String.fromCharCode(65 + idx)}</span>
                     <span className="quiz-opt-text">{optText}</span>
                     <div className="quiz-opt-status-icon">
-                      {mode === "practice" && isAnswered && isRight && (
+                      {isImmediateFeedback && isAnswered && isRight && (
                         <i className="fa-solid fa-check text-green" title="Đáp án đúng" />
                       )}
-                      {mode === "practice" && isAnswered && isSelected && !isRight && (
+                      {isImmediateFeedback && isAnswered && isSelected && !isRight && (
                         <i className="fa-solid fa-xmark text-red" title="Bạn đã chọn" />
                       )}
                       {mode === "exam" && isSelected && (
@@ -1418,8 +1825,8 @@ export default function QuizMaster() {
               })}
             </div>
 
-            {/* Practice Mode: Compact Docstring Explanation Callout */}
-            {mode === "practice" && isAnswered && (
+            {/* Practice / Smart Mode: Compact Docstring Explanation Callout */}
+            {(mode === "practice" || mode === "smart") && isAnswered && (
               <div className={`quiz-explanation-callout ${isCorrect ? "correct" : "wrong"}`}>
                 <div className="quiz-exp-header">
                   <i className={isCorrect ? "fa-solid fa-circle-check text-green" : "fa-solid fa-circle-exclamation text-red"} />
@@ -1505,7 +1912,7 @@ export default function QuizMaster() {
 
             {/* Subtle Keyboard Hint */}
             <div className="quiz-keyboard-hint">
-              <span>Phím tắt: <strong>1-4</strong> / <strong>A-D</strong> chọn đáp án · <strong>R</strong> đọc/dừng · <strong>E</strong> nghe giải thích · <strong>←</strong> <strong>→</strong> chuyển câu</span>
+              <span>Phím tắt: <strong>1-4</strong> / <strong>A-D</strong> chọn đáp án · <strong>H</strong> xem gợi ý · <strong>R</strong> đọc/dừng · <strong>E</strong> nghe giải thích · <strong>←</strong> <strong>→</strong> chuyển câu</span>
             </div>
 
             {/* Exam Mode Question Matrix Popover / Modal */}
@@ -1555,10 +1962,12 @@ export default function QuizMaster() {
           isOpen={showLeaderboardModal}
           onClose={() => setShowLeaderboardModal(false)}
           currentUserName={userName}
-          defaultMode={mode === "exam" ? "exam" : "practice"}
+          defaultMode={mode === "exam" ? "exam" : mode === "smart" ? "smart" : "practice"}
+          courseId={courseId}
         />
 
-        {/* Edge-TTS Audio Settings Modal & Floating Toast */}
+        {/* Lookup Modal & Edge-TTS Audio Settings Modal & Floating Toast */}
+        {renderLookupModal()}
         {renderTtsModal()}
         {renderTtsToast()}
       </div>
@@ -1571,15 +1980,50 @@ export default function QuizMaster() {
   return (
     <div className="quiz-container">
       <div className="quiz-dashboard">
+        {/* Course Switcher Bar */}
+        <div className="quiz-course-switcher" role="tablist" aria-label="Chọn học phần trắc nghiệm">
+          {QUIZ_COURSES.map((course) => {
+            const isActive = course.id === courseId;
+            return (
+              <button
+                key={course.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`quiz-course-card ${isActive ? "active" : ""}`}
+                onClick={() => switchCourse(course.id)}
+              >
+                <div className="quiz-course-icon">
+                  <i className={course.icon} />
+                </div>
+                <div className="quiz-course-meta">
+                  <div className="quiz-course-title-row">
+                    <strong>{course.title}</strong>
+                    <span className="quiz-course-badge">{course.badge}</span>
+                  </div>
+                  <span className="quiz-course-sub">{course.subtitle}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Header Bar */}
         <div className="quiz-dashboard-header">
           <div className="quiz-dh-title-wrap">
-            <h1 className="quiz-dh-title">Trắc Nghiệm Ôn Tập Cơ Khí</h1>
-            <p className="quiz-dh-subtitle">
-              Ngân hàng trọn vẹn {MECHANICAL_QUIZ_QUESTIONS.length} câu hỏi chuẩn 100% đề cương Canvas môn Công Nghệ Kim Loại (Chương I - VIII)
-            </p>
+            <h1 className="quiz-dh-title">{activeCourse.title}</h1>
+            <p className="quiz-dh-subtitle">{activeCourse.subtitle}</p>
           </div>
           <div className="quiz-dh-chips">
+            <button
+              type="button"
+              className="quiz-lb-trigger-btn"
+              onClick={() => setShowLookupModal(true)}
+              title="Tra cứu nhanh công thức & câu hỏi"
+            >
+              <i className="fa-solid fa-square-root-variable text-blue" />
+              <span>Công thức &amp; Tra cứu</span>
+            </button>
             <button
               type="button"
               className="quiz-lb-trigger-btn"
@@ -1591,7 +2035,7 @@ export default function QuizMaster() {
             </button>
             <div className="quiz-chip">
               <i className="fa-solid fa-database text-blue" />
-              <span><strong>{MECHANICAL_QUIZ_QUESTIONS.length}</strong> câu hỏi</span>
+              <span><strong>{activeCourse.questions.length}</strong> câu hỏi</span>
             </div>
             <div className="quiz-chip">
               <i className="fa-solid fa-star text-gold" />
@@ -1604,6 +2048,40 @@ export default function QuizMaster() {
           </div>
         </div>
 
+        {/* Mastery Progress Bar */}
+        <div className="quiz-mastery-bar-card">
+          <div className="quiz-mastery-top">
+            <div className="quiz-mastery-title">
+              <i className="fa-solid fa-brain text-blue" />
+              <span>Tiến độ thành thạo học phần ({masteryStats.mastered}/{masteryStats.total} thuộc lòng · {masteryStats.masteryPercent}%)</span>
+            </div>
+            <div className="quiz-mastery-badges">
+              <span className="quiz-m-pill mastered">✓ Thuộc: {masteryStats.mastered}</span>
+              <span className="quiz-m-pill learning">⚡ Đang ôn: {masteryStats.learning}</span>
+              <span className="quiz-m-pill unseen">○ Chưa làm: {masteryStats.unseen}</span>
+              {masteryStats.dueForReview > 0 && (
+                <span className="quiz-m-pill due">⏰ Đến hạn: {masteryStats.dueForReview}</span>
+              )}
+            </div>
+          </div>
+          <div className="quiz-mastery-track">
+            <div
+              className="quiz-mastery-fill-mastered"
+              style={{ width: `${masteryStats.masteryPercent}%` }}
+            />
+            <div
+              className="quiz-mastery-fill-learning"
+              style={{
+                width: `${
+                  masteryStats.total > 0
+                    ? Math.min(100 - masteryStats.masteryPercent, Math.round((masteryStats.learning / masteryStats.total) * 100))
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+        </div>
+
         {/* Main 2-Column Split */}
         <div className="quiz-dashboard-body">
           {/* Left Column: Topics / Chapters */}
@@ -1612,7 +2090,7 @@ export default function QuizMaster() {
               <i className="fa-solid fa-book-bookmark text-blue" /> 1. Chọn nội dung ôn tập
             </div>
             <div className="quiz-topics-list">
-              {QUIZ_TOPICS.map((topic) => {
+              {activeCourse.topics.map((topic) => {
                 const isSelected = selectedTopic === topic.id;
                 return (
                   <button
@@ -1714,7 +2192,17 @@ export default function QuizMaster() {
             {/* Mode Segmented Switcher */}
             <div className="quiz-control-group">
               <label className="quiz-control-label">Chế độ ôn:</label>
-              <div className="quiz-segmented-control">
+              <div className="quiz-segmented-control four-cols">
+                <button
+                  type="button"
+                  className={`quiz-seg-btn ${mode === "smart" ? "active" : ""}`}
+                  onClick={() => {
+                    if (soundEnabled) playSound("click");
+                    setMode("smart");
+                  }}
+                >
+                  <i className="fa-solid fa-brain" /> Thông minh
+                </button>
                 <button
                   type="button"
                   className={`quiz-seg-btn ${mode === "practice" ? "active" : ""}`}
@@ -1747,6 +2235,7 @@ export default function QuizMaster() {
                 </button>
               </div>
               <p className="quiz-mode-description">
+                {mode === "smart" && "🧠 Thuật toán SRS ưu tiên câu từng sai, câu đến hạn ôn và câu chưa làm; có gợi ý & giải thích tức thì."}
                 {mode === "practice" && "✓ Biết đáp án ngay sau khi chọn, có giải thích cốt lõi từng câu, không tính giờ."}
                 {mode === "exam" && "✓ Bấm giờ đếm ngược, tự do đổi đáp án, nộp bài tính điểm xếp loại như thi thật."}
                 {mode === "flashcard" && "✓ Lật thẻ 2 mặt ghi nhớ nhanh kiến thức, tự đánh giá mức độ ghi nhớ."}
@@ -1832,7 +2321,8 @@ export default function QuizMaster() {
         </div>
       </div>
 
-      {/* Edge-TTS Audio Settings Modal */}
+      {/* Lookup Modal & Edge-TTS Audio Settings Modal */}
+      {renderLookupModal()}
       {renderTtsModal()}
       {renderTtsToast()}
 
@@ -1841,7 +2331,8 @@ export default function QuizMaster() {
         isOpen={showLeaderboardModal}
         onClose={() => setShowLeaderboardModal(false)}
         currentUserName={userName}
-        defaultMode={mode === "exam" ? "exam" : "practice"}
+        defaultMode={mode === "exam" ? "exam" : mode === "smart" ? "smart" : "practice"}
+        courseId={courseId}
       />
     </div>
   );

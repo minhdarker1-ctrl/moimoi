@@ -4,12 +4,14 @@ import { useState, useEffect, useCallback } from "react";
 import { LeaderboardEntry } from "@/types/leaderboard";
 import { sortLeaderboardEntries } from "@/lib/leaderboardUtils";
 import { QUIZ_TOPICS } from "@/data/quizBank";
+import { QUIZ_COURSES, ALL_QUIZ_TOPICS } from "@/data/cstm2QuizBank";
 
 interface QuizLeaderboardModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUserName?: string;
-  defaultMode?: "exam" | "practice" | "all";
+  defaultMode?: "exam" | "practice" | "smart" | "all";
+  courseId?: "cstm2" | "cnkl";
 }
 
 function formatDuration(secs: number): string {
@@ -32,8 +34,10 @@ export default function QuizLeaderboardModal({
   onClose,
   currentUserName,
   defaultMode = "exam",
+  courseId = "cstm2",
 }: QuizLeaderboardModalProps) {
-  const [filterMode, setFilterMode] = useState<"exam" | "practice" | "all">(defaultMode);
+  const [filterMode, setFilterMode] = useState<"exam" | "practice" | "smart" | "all">(defaultMode);
+  const [filterCourse, setFilterCourse] = useState<"cstm2" | "cnkl" | "all">(courseId);
   const [filterTopic, setFilterTopic] = useState<string>("all");
   const [records, setRecords] = useState<LeaderboardEntry[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
@@ -42,8 +46,10 @@ export default function QuizLeaderboardModal({
   useEffect(() => {
     if (isOpen) {
       setFilterMode(defaultMode);
+      setFilterCourse(courseId);
+      setFilterTopic("all");
     }
-  }, [isOpen, defaultMode]);
+  }, [isOpen, defaultMode, courseId]);
 
   const fetchLeaderboard = useCallback(async () => {
     setLoading(true);
@@ -51,7 +57,10 @@ export default function QuizLeaderboardModal({
     let serverTotal = 0;
 
     try {
-      const res = await fetch(`/api/quiz/leaderboard?mode=${filterMode}&topicId=${filterTopic}&limit=50`);
+      const courseParam = filterCourse !== "all" ? `&courseId=${filterCourse}` : "";
+      const res = await fetch(
+        `/api/quiz/leaderboard?mode=${filterMode}&topicId=${filterTopic}${courseParam}&limit=50`
+      );
       const data = await res.json();
       if (data.success && Array.isArray(data.records)) {
         serverRecords = data.records;
@@ -66,8 +75,13 @@ export default function QuizLeaderboardModal({
       if (Array.isArray(localRaw) && localRaw.length > 0) {
         const filteredLocal = (localRaw as LeaderboardEntry[]).filter((e) => {
           const modeOk = filterMode === "all" || e.mode === filterMode;
-          const topicOk = filterTopic === "all" || e.topicId === filterTopic;
-          return modeOk && topicOk;
+          const isCstm2 = (e.topicId || "").startsWith("cstm2_");
+          const courseOk =
+            filterCourse === "all" ||
+            (filterCourse === "cstm2" ? isCstm2 : !isCstm2);
+          const topicOk =
+            filterTopic === "all" || filterTopic === "cstm2_all" || e.topicId === filterTopic;
+          return modeOk && courseOk && topicOk;
         });
         const merged = sortLeaderboardEntries([...serverRecords, ...filteredLocal]).slice(0, 50);
         setRecords(merged);
@@ -82,7 +96,7 @@ export default function QuizLeaderboardModal({
     } finally {
       setLoading(false);
     }
-  }, [filterMode, filterTopic]);
+  }, [filterMode, filterCourse, filterTopic]);
 
   useEffect(() => {
     if (isOpen) {
@@ -106,7 +120,7 @@ export default function QuizLeaderboardModal({
             <span className="quiz-lb-trophy-icon">🏆</span>
             <div>
               <h2 className="quiz-lb-title">BẢNG VÀNG DANH DỰ</h2>
-              <p className="quiz-lb-subtitle">Vinh danh điểm số cao nhất & thời gian giải đề nhanh nhất môn Công Nghệ Kim Loại</p>
+              <p className="quiz-lb-subtitle">Vinh danh điểm số cao nhất &amp; thời gian giải đề nhanh nhất các học phần Cơ khí</p>
             </div>
           </div>
           <div className="quiz-lb-header-actions">
@@ -134,10 +148,50 @@ export default function QuizLeaderboardModal({
           <div className="quiz-lb-mode-tabs">
             <button
               type="button"
+              className={`quiz-lb-mode-tab ${filterCourse === "cstm2" ? "active" : ""}`}
+              onClick={() => {
+                setFilterCourse("cstm2");
+                setFilterTopic("all");
+              }}
+            >
+              <i className="fa-solid fa-gears" /> CSTM 2
+            </button>
+            <button
+              type="button"
+              className={`quiz-lb-mode-tab ${filterCourse === "cnkl" ? "active" : ""}`}
+              onClick={() => {
+                setFilterCourse("cnkl");
+                setFilterTopic("all");
+              }}
+            >
+              <i className="fa-solid fa-industry" /> CN Kim Loại
+            </button>
+            <button
+              type="button"
+              className={`quiz-lb-mode-tab ${filterCourse === "all" ? "active" : ""}`}
+              onClick={() => {
+                setFilterCourse("all");
+                setFilterTopic("all");
+              }}
+            >
+              <i className="fa-solid fa-globe" /> Tất Cả Môn
+            </button>
+          </div>
+
+          <div className="quiz-lb-mode-tabs">
+            <button
+              type="button"
               className={`quiz-lb-mode-tab ${filterMode === "exam" ? "active" : ""}`}
               onClick={() => setFilterMode("exam")}
             >
               <i className="fa-solid fa-clock" /> Thi Thử
+            </button>
+            <button
+              type="button"
+              className={`quiz-lb-mode-tab ${filterMode === "smart" ? "active" : ""}`}
+              onClick={() => setFilterMode("smart")}
+            >
+              <i className="fa-solid fa-brain" /> Thông Minh
             </button>
             <button
               type="button"
@@ -161,12 +215,23 @@ export default function QuizLeaderboardModal({
               value={filterTopic}
               onChange={(e) => setFilterTopic(e.target.value)}
             >
-              <option value="all">Toàn Bộ Ngân Hàng (335 câu)</option>
-              {QUIZ_TOPICS.filter((t) => t.id.startsWith("ch")).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title} ({t.count} câu)
-                </option>
-              ))}
+              <option value="all">
+                {filterCourse === "cstm2"
+                  ? "Tất cả chủ đề CSTM 2 (181 câu)"
+                  : filterCourse === "cnkl"
+                  ? "Tất cả chủ đề CN Kim Loại (335 câu)"
+                  : "Toàn Bộ Các Môn (516 câu)"}
+              </option>
+              {(filterCourse === "all"
+                ? ALL_QUIZ_TOPICS
+                : QUIZ_COURSES.find((c) => c.id === filterCourse)?.topics || QUIZ_TOPICS
+              )
+                .filter((t) => t.id !== "all" && t.id !== "cstm2_all")
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title} ({t.count} câu)
+                  </option>
+                ))}
             </select>
           </div>
         </div>
