@@ -356,8 +356,11 @@ export default function QuizMaster() {
       return courseQs.filter(
         (q) =>
           Boolean(q.isCalculation) ||
-          q.chapterId === "cstm2_ch2" ||
-          q.chapterId === "cstm2_ch4"
+          q.chapterId === "cstm2_ch1_bt" ||
+          q.chapterId === "cstm2_ch2_bt" ||
+          q.chapterId === "cstm2_ch3_bt" ||
+          q.chapterId === "cstm2_ch4_bt" ||
+          q.chapterId === "cstm2_ch5_bt"
       );
     }
     return courseQs.filter((q) => q.chapterId === selectedTopic);
@@ -764,7 +767,7 @@ export default function QuizMaster() {
       topicTitle:
         ALL_QUIZ_TOPICS.find((t) => t.id === selectedTopic)?.title ||
         (selectedTopic === "cstm2_all"
-          ? "CSTM2: Toàn Bộ 181 Câu"
+          ? `CSTM2: Toàn Bộ ${activeCourse.questions.length} Câu`
           : selectedTopic === "all"
           ? "CNKL: Toàn Bộ 335 Câu"
           : selectedTopic),

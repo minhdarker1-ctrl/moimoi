@@ -147,13 +147,13 @@ test("computeChapterBreakdown gom nhóm theo chương và xếp chương yếu n
   assert.equal(breakdown[1].accuracy, 100);
 });
 
-test("Ngân hàng CSTM2 có đủ 181 câu hỏi và tất cả ảnh SVG đều tồn tại trong public/", () => {
+test("Ngân hàng CSTM2 EPU 2025 có đủ 258 câu hỏi và tất cả ảnh SVG/PNG đều tồn tại trong public/", () => {
   const bankPath = path.resolve(process.cwd(), "src/data/cstm2QuizBank.ts");
   const content = fs.readFileSync(bankPath, "utf8");
 
   const qMatches = [...content.matchAll(/\bq\(\s*(\d+)\s*,/g)].map((m) => Number(m[1]));
-  assert.equal(qMatches.length, 181, `Kỳ vọng 181 câu hỏi trong cstm2QuizBank.ts, thực tế ${qMatches.length}`);
-  assert.equal(new Set(qMatches).size, 181, "ID các câu hỏi trong cstm2QuizBank.ts không được trùng nhau");
+  assert.equal(qMatches.length, 258, `Kỳ vọng 258 câu hỏi trong cstm2QuizBank.ts, thực tế ${qMatches.length}`);
+  assert.equal(new Set(qMatches).size, 258, "ID các câu hỏi trong cstm2QuizBank.ts không được trùng nhau");
 
   const imgRegex = /imageUrl:\s*"(\/quiz\/cstm2\/[^"]+)"/g;
   const referencedImages = new Set<string>();
@@ -161,12 +161,17 @@ test("Ngân hàng CSTM2 có đủ 181 câu hỏi và tất cả ảnh SVG đều
   while ((match = imgRegex.exec(content)) !== null) {
     referencedImages.add(match[1]);
   }
-  assert.ok(referencedImages.size >= 12, "Phải tham chiếu tối thiểu 12 file SVG minh họa");
+  assert.ok(referencedImages.size >= 26, `Phải tham chiếu tối thiểu 26 file ảnh/SVG minh họa, thực tế ${referencedImages.size}`);
 
   for (const relUrl of referencedImages) {
     const filePath = path.resolve(process.cwd(), "public", relUrl.replace(/^\//, ""));
-    assert.ok(fs.existsSync(filePath), `Thiếu file SVG minh họa: ${relUrl}`);
-    const svgBody = fs.readFileSync(filePath, "utf8");
-    assert.ok(svgBody.includes("<svg"), `File ${relUrl} không phải SVG hợp lệ`);
+    assert.ok(fs.existsSync(filePath), `Thiếu file minh họa: ${relUrl}`);
+    if (relUrl.endsWith(".svg")) {
+      const svgBody = fs.readFileSync(filePath, "utf8");
+      assert.ok(svgBody.includes("<svg"), `File ${relUrl} không phải SVG hợp lệ`);
+    } else if (relUrl.endsWith(".png")) {
+      const buf = fs.readFileSync(filePath);
+      assert.ok(buf.length > 1000 && buf[0] === 0x89 && buf[1] === 0x50, `File ${relUrl} không phải PNG hợp lệ`);
+    }
   }
 });

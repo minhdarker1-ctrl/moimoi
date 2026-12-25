@@ -217,10 +217,10 @@ export default function QuizLeaderboardModal({
             >
               <option value="all">
                 {filterCourse === "cstm2"
-                  ? "Tất cả chủ đề CSTM 2 (181 câu)"
+                  ? `Tất cả chủ đề CSTM 2 (${QUIZ_COURSES.find((c) => c.id === "cstm2")?.questions.length || 0} câu)`
                   : filterCourse === "cnkl"
-                  ? "Tất cả chủ đề CN Kim Loại (335 câu)"
-                  : "Toàn Bộ Các Môn (516 câu)"}
+                  ? `Tất cả chủ đề CN Kim Loại (${QUIZ_COURSES.find((c) => c.id === "cnkl")?.questions.length || 0} câu)`
+                  : `Toàn Bộ Các Môn (${QUIZ_COURSES.reduce((acc, c) => acc + c.questions.length, 0)} câu)`}
               </option>
               {(filterCourse === "all"
                 ? ALL_QUIZ_TOPICS

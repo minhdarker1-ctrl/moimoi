@@ -3,6 +3,9 @@
 import { useState } from "react";
 import QuizMaster from "@/components/quiz/QuizMaster";
 import AppCatalog, { CatalogGroup } from "@/components/AppCatalog";
+import { QUIZ_COURSES } from "@/data/cstm2QuizBank";
+
+const TOTAL_QUIZ_COUNT = QUIZ_COURSES.reduce((sum, c) => sum + c.questions.length, 0);
 
 interface OtherPageClientProps {
   groups: CatalogGroup[];
@@ -24,7 +27,7 @@ export default function OtherPageClient({ groups, otherGroupId }: OtherPageClien
           className={`cyber-other-tab-btn ${activeTab === "quiz" ? "active" : ""}`}
         >
           <i className="fa-solid fa-graduation-cap" />
-          <span>Trắc Nghiệm Cơ Khí (516 câu)</span>
+          <span>Trắc Nghiệm Cơ Khí ({TOTAL_QUIZ_COUNT} câu)</span>
           <span className="cyber-tab-pill">2 Học Phần · Smart Quiz</span>
         </button>
 

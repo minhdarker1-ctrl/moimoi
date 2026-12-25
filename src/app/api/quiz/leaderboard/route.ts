@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
       QUIZ_TOPICS.find((t) => t.id === rawTopicId);
     const specialTopics: Record<string, string> = {
       all: "Toàn Bộ Ngân Hàng",
-      cstm2_all: "CSTM2: Toàn Bộ 181 Câu",
+      cstm2_all: "CSTM2: Toàn Bộ 258 Câu",
       cstm2_visual: "CSTM2: Câu Hỏi Kèm Hình Vẽ & Biểu Đồ",
       cstm2_calc: "CSTM2: Câu Hỏi Tính Toán & Công Thức",
       bookmarks: "Câu Hỏi Đánh Dấu",
