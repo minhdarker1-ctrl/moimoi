@@ -111,6 +111,7 @@ export async function POST(req: NextRequest) {
       cstm2_all: "CSTM2: Toàn Bộ 258 Câu",
       cstm2_visual: "CSTM2: Câu Hỏi Kèm Hình Vẽ & Biểu Đồ",
       cstm2_calc: "CSTM2: Câu Hỏi Tính Toán & Công Thức",
+      mix: "Mix Nhiều Chương",
       bookmarks: "Câu Hỏi Đánh Dấu",
       mistakes: "Sổ Tay Lỗi Sai",
     };

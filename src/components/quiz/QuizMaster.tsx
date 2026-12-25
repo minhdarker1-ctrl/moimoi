@@ -128,6 +128,8 @@ export default function QuizMaster() {
 
   // Config lobby states
   const [selectedTopic, setSelectedTopic] = useState<string>("cstm2_all");
+  const [isMixMode, setIsMixMode] = useState<boolean>(false);
+  const [mixedTopics, setMixedTopics] = useState<string[]>([]);
   const [mode, setMode] = useState<QuizMode>("smart");
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(true);
@@ -286,6 +288,8 @@ export default function QuizMaster() {
     if (soundEnabled) playSound("click");
     setCourseId(nextCourseId);
     setSelectedTopic(nextCourseId === "cstm2" ? "cstm2_all" : "all");
+    setIsMixMode(false);
+    setMixedTopics([]);
     try {
       localStorage.setItem("minsr_quiz_active_course", nextCourseId);
       const keys = getCourseStorageKeys(nextCourseId);
@@ -337,34 +341,131 @@ export default function QuizMaster() {
     [activeCourse.questions, masteryMap]
   );
 
-  // Filter available questions based on topic or special list
+  const getQuestionsForTopic = useCallback(
+    (topicId: string) => {
+      const courseQs = activeCourse.questions;
+      if (topicId === "bookmarks") {
+        return courseQs.filter((q) => bookmarks.includes(q.id));
+      }
+      if (topicId === "mistakes") {
+        return courseQs.filter((q) => mistakes.includes(q.id));
+      }
+      if (topicId === "all" || topicId === "cstm2_all") {
+        return courseQs;
+      }
+      if (topicId === "cstm2_visual") {
+        return courseQs.filter((q) => Boolean(q.imageUrl));
+      }
+      if (topicId === "cstm2_calc") {
+        return courseQs.filter(
+          (q) =>
+            Boolean(q.isCalculation) ||
+            q.chapterId === "cstm2_ch1_bt" ||
+            q.chapterId === "cstm2_ch2_bt" ||
+            q.chapterId === "cstm2_ch3_bt" ||
+            q.chapterId === "cstm2_ch4_bt" ||
+            q.chapterId === "cstm2_ch5_bt"
+        );
+      }
+      return courseQs.filter((q) => q.chapterId === topicId);
+    },
+    [activeCourse.questions, bookmarks, mistakes]
+  );
+
+  // Filter available questions based on single topic or multi-chapter mix
   const availableQuestions = useMemo(() => {
-    const courseQs = activeCourse.questions;
-    if (selectedTopic === "bookmarks") {
-      return courseQs.filter((q) => bookmarks.includes(q.id));
+    if (!isMixMode) {
+      return getQuestionsForTopic(selectedTopic);
     }
-    if (selectedTopic === "mistakes") {
-      return courseQs.filter((q) => mistakes.includes(q.id));
+    const dedup = new Map<number, QuizQuestion>();
+    for (const tid of mixedTopics) {
+      for (const q of getQuestionsForTopic(tid)) {
+        if (!dedup.has(q.id)) dedup.set(q.id, q);
+      }
     }
-    if (selectedTopic === "all" || selectedTopic === "cstm2_all") {
-      return courseQs;
+    return Array.from(dedup.values());
+  }, [isMixMode, mixedTopics, selectedTopic, getQuestionsForTopic]);
+
+  const effectiveQuestionCount =
+    availableQuestions.length === 0
+      ? 0
+      : Math.min(Math.max(1, questionCount), availableQuestions.length);
+
+  // Per-topic mastery & weakness snapshot for spotting weak chapters
+  const topicHealthMap = useMemo(() => {
+    const map: Record<
+      string,
+      { total: number; answered: number; accuracyPct: number; mistakeCount: number; mastered: number; isWeak: boolean }
+    > = {};
+    const mistakeSet = new Set(mistakes);
+    for (const topic of activeCourse.topics) {
+      const qs = getQuestionsForTopic(topic.id);
+      let correctSum = 0;
+      let wrongSum = 0;
+      let mastered = 0;
+      let answered = 0;
+      let mistakeCount = 0;
+      for (const q of qs) {
+        if (mistakeSet.has(q.id)) mistakeCount++;
+        const rec = masteryMap[q.id];
+        if (rec) {
+          const attempts = rec.correctCount + rec.wrongCount;
+          if (attempts > 0) {
+            answered++;
+            correctSum += rec.correctCount;
+            wrongSum += rec.wrongCount;
+            if (rec.correctStreak >= 2) mastered++;
+          }
+        }
+      }
+      const totalAttempts = correctSum + wrongSum;
+      const accuracyPct = totalAttempts > 0 ? Math.round((correctSum / totalAttempts) * 100) : 0;
+      const isWeak = mistakeCount > 0 || (answered > 0 && accuracyPct < 75);
+      map[topic.id] = { total: qs.length, answered, accuracyPct, mistakeCount, mastered, isWeak };
     }
-    if (selectedTopic === "cstm2_visual") {
-      return courseQs.filter((q) => Boolean(q.imageUrl));
+    return map;
+  }, [activeCourse.topics, getQuestionsForTopic, masteryMap, mistakes]);
+
+  const individualChapterIds = useMemo(
+    () =>
+      activeCourse.topics
+        .map((t) => t.id)
+        .filter((id) => id !== "all" && id !== "cstm2_all" && id !== "cstm2_visual" && id !== "cstm2_calc"),
+    [activeCourse.topics]
+  );
+
+  const toggleMixMode = () => {
+    if (soundEnabled) playSound("click");
+    setIsMixMode((prev) => {
+      const next = !prev;
+      if (next && mixedTopics.length === 0) {
+        if (selectedTopic !== "all" && selectedTopic !== "cstm2_all") {
+          setMixedTopics([selectedTopic]);
+        }
+      }
+      return next;
+    });
+  };
+
+  const toggleMixedTopic = (topicId: string) => {
+    if (soundEnabled) playSound("click");
+    setMixedTopics((prev) =>
+      prev.includes(topicId) ? prev.filter((id) => id !== topicId) : [...prev, topicId]
+    );
+  };
+
+  const handleSelectWeakChapters = () => {
+    if (soundEnabled) playSound("click");
+    const weakIds = individualChapterIds.filter((id) => topicHealthMap[id]?.isWeak);
+    if (weakIds.length > 0) {
+      setMixedTopics(weakIds);
+      return;
     }
-    if (selectedTopic === "cstm2_calc") {
-      return courseQs.filter(
-        (q) =>
-          Boolean(q.isCalculation) ||
-          q.chapterId === "cstm2_ch1_bt" ||
-          q.chapterId === "cstm2_ch2_bt" ||
-          q.chapterId === "cstm2_ch3_bt" ||
-          q.chapterId === "cstm2_ch4_bt" ||
-          q.chapterId === "cstm2_ch5_bt"
-      );
-    }
-    return courseQs.filter((q) => q.chapterId === selectedTopic);
-  }, [activeCourse.questions, selectedTopic, bookmarks, mistakes]);
+    const unseenIds = individualChapterIds.filter(
+      (id) => (topicHealthMap[id]?.mastered || 0) < (topicHealthMap[id]?.total || 0)
+    );
+    setMixedTopics(unseenIds.length > 0 ? unseenIds : individualChapterIds);
+  };
 
   // Start Quiz
   const startQuiz = useCallback(
@@ -763,14 +864,15 @@ export default function QuizMaster() {
       totalQuestions: results.totalQuestions,
       correctCount: results.correctCount,
       timeSpentSeconds: Math.max(1, results.timeSpentSeconds),
-      topicId: selectedTopic,
-      topicTitle:
-        ALL_QUIZ_TOPICS.find((t) => t.id === selectedTopic)?.title ||
-        (selectedTopic === "cstm2_all"
-          ? `CSTM2: Toàn Bộ ${activeCourse.questions.length} Câu`
-          : selectedTopic === "all"
-          ? "CNKL: Toàn Bộ 335 Câu"
-          : selectedTopic),
+      topicId: isMixMode ? "mix" : selectedTopic,
+      topicTitle: isMixMode
+        ? `Mix ${mixedTopics.length} chương (${availableQuestions.length} câu)`
+        : ALL_QUIZ_TOPICS.find((t) => t.id === selectedTopic)?.title ||
+          (selectedTopic === "cstm2_all"
+            ? `CSTM2: Toàn Bộ ${activeCourse.questions.length} Câu`
+            : selectedTopic === "all"
+            ? "CNKL: Toàn Bộ 335 Câu"
+            : selectedTopic),
     };
 
     try {
@@ -2089,45 +2191,154 @@ export default function QuizMaster() {
         <div className="quiz-dashboard-body">
           {/* Left Column: Topics / Chapters */}
           <div className="quiz-db-column left">
-            <div className="quiz-section-label">
-              <i className="fa-solid fa-book-bookmark text-blue" /> 1. Chọn nội dung ôn tập
+            <div className="quiz-section-header-row">
+              <div className="quiz-section-label">
+                <i className="fa-solid fa-book-bookmark text-blue" /> 1. Chọn nội dung ôn tập
+              </div>
+              <button
+                type="button"
+                className={`quiz-mix-toggle-btn ${isMixMode ? "active" : ""}`}
+                onClick={toggleMixMode}
+                title="Chọn nhiều chương yếu để trộn chung 1 đề"
+              >
+                <i className="fa-solid fa-shuffle" />
+                <span>{isMixMode ? `Mix (${mixedTopics.length})` : "Mix chương"}</span>
+              </button>
             </div>
-            <div className="quiz-topics-list">
-              {activeCourse.topics.map((topic) => {
-                const isSelected = selectedTopic === topic.id;
-                return (
+
+            {isMixMode && (
+              <div className="quiz-mix-toolbar">
+                <div className="quiz-mix-stats">
+                  <i className="fa-solid fa-layer-group text-blue" />
+                  <span>
+                    Đã chọn <strong>{mixedTopics.length}</strong> mục ·{" "}
+                    <strong>{availableQuestions.length}</strong> câu
+                  </span>
+                </div>
+                <div className="quiz-mix-actions">
                   <button
-                    key={topic.id}
                     type="button"
-                    className={`quiz-topic-item ${isSelected ? "selected" : ""}`}
+                    className="quiz-mix-action-btn weak"
+                    onClick={handleSelectWeakChapters}
+                    title="Tự chọn các chương từng sai hoặc điểm dưới 75%"
+                  >
+                    <i className="fa-solid fa-crosshairs" /> Chương yếu
+                  </button>
+                  <button
+                    type="button"
+                    className="quiz-mix-action-btn"
                     onClick={() => {
                       if (soundEnabled) playSound("click");
-                      setSelectedTopic(topic.id);
+                      setMixedTopics(individualChapterIds);
                     }}
                   >
-                    <div className="quiz-topic-left">
-                      <i className={`${topic.icon} quiz-topic-icon`} />
-                      <div className="quiz-topic-texts">
-                        <strong>{topic.title}</strong>
-                        <span>{topic.desc}</span>
-                      </div>
-                    </div>
-                    <span className="quiz-topic-count">{topic.badge}</span>
+                    Tất cả
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    className="quiz-mix-action-btn"
+                    onClick={() => {
+                      if (soundEnabled) playSound("click");
+                      setMixedTopics([]);
+                    }}
+                  >
+                    Bỏ chọn
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="quiz-topics-list">
+              {activeCourse.topics
+                .filter((t) => !(isMixMode && (t.id === "all" || t.id === "cstm2_all")))
+                .map((topic) => {
+                  const isSelected = isMixMode
+                    ? mixedTopics.includes(topic.id)
+                    : selectedTopic === topic.id;
+                  const health = topicHealthMap[topic.id];
+                  const showHealthPill =
+                    topic.id !== "all" &&
+                    topic.id !== "cstm2_all" &&
+                    health &&
+                    (health.mistakeCount > 0 || health.answered > 0);
+                  return (
+                    <button
+                      key={topic.id}
+                      type="button"
+                      className={`quiz-topic-item ${isSelected ? "selected" : ""} ${
+                        isMixMode ? "mix-item" : ""
+                      }`}
+                      onClick={() => {
+                        if (isMixMode) {
+                          toggleMixedTopic(topic.id);
+                        } else {
+                          if (soundEnabled) playSound("click");
+                          setSelectedTopic(topic.id);
+                        }
+                      }}
+                    >
+                      <div className="quiz-topic-left">
+                        {isMixMode && (
+                          <i
+                            className={`quiz-topic-checkbox fa-solid ${
+                              isSelected ? "fa-square-check checked" : "fa-square"
+                            }`}
+                          />
+                        )}
+                        <i className={`${topic.icon} quiz-topic-icon`} />
+                        <div className="quiz-topic-texts">
+                          <strong>{topic.title}</strong>
+                          <span>{topic.desc}</span>
+                        </div>
+                      </div>
+                      <div className="quiz-topic-right">
+                        {showHealthPill && (
+                          <span
+                            className={`quiz-topic-health ${
+                              health.isWeak
+                                ? "weak"
+                                : health.accuracyPct >= 85
+                                ? "good"
+                                : "mid"
+                            }`}
+                          >
+                            {health.mistakeCount > 0
+                              ? `${health.mistakeCount} sai`
+                              : `${health.accuracyPct}%`}
+                          </span>
+                        )}
+                        <span className="quiz-topic-count">{topic.badge}</span>
+                      </div>
+                    </button>
+                  );
+                })}
 
               {/* Special Notebooks */}
               {bookmarks.length > 0 && (
                 <button
                   type="button"
-                  className={`quiz-topic-item special gold ${selectedTopic === "bookmarks" ? "selected" : ""}`}
+                  className={`quiz-topic-item special gold ${
+                    (isMixMode ? mixedTopics.includes("bookmarks") : selectedTopic === "bookmarks")
+                      ? "selected"
+                      : ""
+                  } ${isMixMode ? "mix-item" : ""}`}
                   onClick={() => {
-                    if (soundEnabled) playSound("click");
-                    setSelectedTopic("bookmarks");
+                    if (isMixMode) {
+                      toggleMixedTopic("bookmarks");
+                    } else {
+                      if (soundEnabled) playSound("click");
+                      setSelectedTopic("bookmarks");
+                    }
                   }}
                 >
                   <div className="quiz-topic-left">
+                    {isMixMode && (
+                      <i
+                        className={`quiz-topic-checkbox fa-solid ${
+                          mixedTopics.includes("bookmarks") ? "fa-square-check checked" : "fa-square"
+                        }`}
+                      />
+                    )}
                     <i className="fa-solid fa-star quiz-topic-icon text-gold" />
                     <div className="quiz-topic-texts">
                       <strong>Câu hỏi đã gắn sao ⭐</strong>
@@ -2141,13 +2352,28 @@ export default function QuizMaster() {
               {mistakes.length > 0 && (
                 <button
                   type="button"
-                  className={`quiz-topic-item special red ${selectedTopic === "mistakes" ? "selected" : ""}`}
+                  className={`quiz-topic-item special red ${
+                    (isMixMode ? mixedTopics.includes("mistakes") : selectedTopic === "mistakes")
+                      ? "selected"
+                      : ""
+                  } ${isMixMode ? "mix-item" : ""}`}
                   onClick={() => {
-                    if (soundEnabled) playSound("click");
-                    setSelectedTopic("mistakes");
+                    if (isMixMode) {
+                      toggleMixedTopic("mistakes");
+                    } else {
+                      if (soundEnabled) playSound("click");
+                      setSelectedTopic("mistakes");
+                    }
                   }}
                 >
                   <div className="quiz-topic-left">
+                    {isMixMode && (
+                      <i
+                        className={`quiz-topic-checkbox fa-solid ${
+                          mixedTopics.includes("mistakes") ? "fa-square-check checked" : "fa-square"
+                        }`}
+                      />
+                    )}
                     <i className="fa-solid fa-bolt quiz-topic-icon text-red" />
                     <div className="quiz-topic-texts">
                       <strong>Sổ tay câu sai</strong>
@@ -2245,27 +2471,108 @@ export default function QuizMaster() {
               </p>
             </div>
 
-            {/* Number of questions */}
+            {/* Number of questions — interactive range slider */}
             <div className="quiz-control-group">
-              <label className="quiz-control-label">Số lượng câu:</label>
-              <div className="quiz-count-pills">
-                {Array.from(new Set([10, 20, 30, 60, availableQuestions.length]))
-                  .filter((cnt) => cnt > 0 && cnt <= availableQuestions.length)
-                  .sort((a, b) => a - b)
-                  .map((cnt) => {
-                    const isAll = cnt === availableQuestions.length;
-                    const isCur = questionCount === cnt || (isAll && questionCount >= cnt);
-                    return (
-                      <button
-                        key={cnt}
-                        type="button"
-                        className={`quiz-count-pill ${isCur ? "active" : ""}`}
-                        onClick={() => setQuestionCount(cnt)}
-                      >
-                        {isAll ? `Tất cả (${cnt})` : `${cnt} câu`}
-                      </button>
-                    );
-                  })}
+              <div className="quiz-count-header">
+                <label className="quiz-control-label" htmlFor="quiz-count-slider">
+                  Số lượng câu:
+                </label>
+                <div className="quiz-count-readout">
+                  <strong>{effectiveQuestionCount}</strong>
+                  <span>/ {availableQuestions.length} câu</span>
+                  {availableQuestions.length > 0 &&
+                    effectiveQuestionCount === availableQuestions.length && (
+                      <em className="quiz-count-all-tag">TẤT CẢ</em>
+                    )}
+                </div>
+              </div>
+
+              <div className="quiz-count-slider-wrap">
+                <input
+                  id="quiz-count-slider"
+                  type="range"
+                  className="quiz-count-slider"
+                  min={1}
+                  max={Math.max(1, availableQuestions.length)}
+                  step={1}
+                  value={Math.max(1, effectiveQuestionCount)}
+                  disabled={availableQuestions.length === 0}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                  style={
+                    {
+                      "--slider-pct": `${
+                        availableQuestions.length <= 1
+                          ? availableQuestions.length === 1
+                            ? 100
+                            : 0
+                          : Math.round(
+                              ((effectiveQuestionCount - 1) / (availableQuestions.length - 1)) * 100
+                            )
+                      }%`,
+                    } as React.CSSProperties
+                  }
+                  aria-label="Kéo chọn số lượng câu hỏi"
+                />
+              </div>
+
+              <div className="quiz-count-scale">
+                <button
+                  type="button"
+                  className="quiz-count-jump-btn"
+                  disabled={availableQuestions.length === 0}
+                  onClick={() => setQuestionCount(1)}
+                >
+                  1 câu
+                </button>
+
+                <div className="quiz-count-stepper">
+                  <button
+                    type="button"
+                    disabled={availableQuestions.length === 0 || effectiveQuestionCount <= 1}
+                    onClick={() => setQuestionCount(Math.max(1, effectiveQuestionCount - 1))}
+                    aria-label="Giảm 1 câu"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    max={Math.max(1, availableQuestions.length)}
+                    value={effectiveQuestionCount || ""}
+                    disabled={availableQuestions.length === 0}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(val)) {
+                        setQuestionCount(Math.min(Math.max(1, val), availableQuestions.length));
+                      }
+                    }}
+                    aria-label="Nhập số câu hỏi"
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      availableQuestions.length === 0 ||
+                      effectiveQuestionCount >= availableQuestions.length
+                    }
+                    onClick={() =>
+                      setQuestionCount(
+                        Math.min(availableQuestions.length, effectiveQuestionCount + 1)
+                      )
+                    }
+                    aria-label="Tăng 1 câu"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="quiz-count-jump-btn"
+                  disabled={availableQuestions.length === 0}
+                  onClick={() => setQuestionCount(availableQuestions.length)}
+                >
+                  Tất cả ({availableQuestions.length})
+                </button>
               </div>
             </div>
 
@@ -2317,7 +2624,15 @@ export default function QuizMaster() {
               onClick={() => startQuiz()}
               disabled={availableQuestions.length === 0}
             >
-              <span>Bắt đầu ôn tập ({Math.min(questionCount, availableQuestions.length)} câu)</span>
+              <span>
+                {availableQuestions.length === 0
+                  ? isMixMode
+                    ? "Chọn ít nhất 1 chương để bắt đầu"
+                    : "Chưa có câu hỏi trong mục này"
+                  : isMixMode
+                  ? `Bắt đầu Mix ${mixedTopics.length} chương (${effectiveQuestionCount} câu)`
+                  : `Bắt đầu ôn tập (${effectiveQuestionCount} câu)`}
+              </span>
               <i className="fa-solid fa-arrow-right" />
             </button>
           </div>
