@@ -63,79 +63,71 @@ function q(
 }
 
 const IMG_BELT_TENSION_ROLLER: RawExtra = {
-  imageUrl: "/quiz/cstm2/tension-roller.svg",
-  imageAlt: "Sơ đồ bộ truyền đai sử dụng bánh căng ép nhánh chùng",
-  imageCaption: "Bản vẽ sơ đồ cơ cấu căng đai — Hình 1",
+  imageUrl: "/quiz/cstm2/tension-roller.png",
+  imageAlt: "Sơ đồ bộ truyền đai sử dụng bánh căng ép nhánh chùng (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Cơ cấu căng đai bằng bánh căng",
 };
 
 const IMG_BELT_TENSION_GRAVITY: RawExtra = {
-  imageUrl: "/quiz/cstm2/tension-gravity.svg",
-  imageAlt: "Sơ đồ bộ truyền đai dùng tấm lắc và trọng lực động cơ",
-  imageCaption: "Bản vẽ sơ đồ cơ cấu căng đai — Hình 2",
+  imageUrl: "/quiz/cstm2/tension-gravity.png",
+  imageAlt: "Sơ đồ bộ truyền đai dùng tấm lắc và trọng lực động cơ (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Cơ cấu căng đai nhờ trọng lực",
 };
 
 const IMG_BELT_TENSION_SPRING: RawExtra = {
-  imageUrl: "/quiz/cstm2/tension-spring.svg",
-  imageAlt: "Sơ đồ bộ truyền đai dùng cơ cấu đàn hồi trên rãnh trượt",
-  imageCaption: "Bản vẽ sơ đồ cơ cấu căng đai — Hình 3",
+  imageUrl: "/quiz/cstm2/tension-spring.png",
+  imageAlt: "Sơ đồ bộ truyền đai dùng cơ cấu lò xo (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Cơ cấu căng đai nhờ lò xo",
 };
 
 const IMG_BELT_TENSION_SCREW: RawExtra = {
-  imageUrl: "/quiz/cstm2/tension-screw.svg",
-  imageAlt: "Sơ đồ điều chỉnh khoảng cách trục bằng vít me trên rãnh trượt",
-  imageCaption: "Bản vẽ sơ đồ cơ cấu căng đai — Hình 4",
+  imageUrl: "/quiz/cstm2/tension-screw.png",
+  imageAlt: "Sơ đồ điều chỉnh khoảng cách trục bằng thiết bị căng (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Điều chỉnh khoảng cách trục nhờ thiết bị căng",
 };
 
 const IMG_BELT_LAYOUTS_ABC: RawExtra = {
-  imageUrl: "/quiz/cstm2/tension-layouts-abc.svg",
-  imageAlt: "Ba sơ đồ bố trí căng đai a, b, c",
-  imageCaption: "So sánh 3 phương án bố trí căng đai (a, b, c)",
+  imageUrl: "/quiz/cstm2/tension-layouts-abc.png",
+  imageAlt: "Ba sơ đồ bố trí căng đai a, b, c (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — So sánh 3 phương án bố trí căng đai (a, b, c)",
   lockOptionOrder: true,
 };
 
 const IMG_BELT_TYPES_ABC: RawExtra = {
-  imageUrl: "/quiz/cstm2/belt-drive-types-abc.svg",
-  imageAlt: "Bốn sơ đồ kiểu truyền động đai a, b, c, d",
-  imageCaption: "Sơ đồ 4 cách mắc dây đai (a, b, c, d)",
+  imageUrl: "/quiz/cstm2/belt-drive-types-abcd.png",
+  imageAlt: "Bốn sơ đồ kiểu truyền động đai a, b, c, d (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Sơ đồ 4 cách mắc dây đai (a, b, c, d)",
   lockOptionOrder: true,
 };
 
 const IMG_BELT_TYPES_ABCD: RawExtra = {
-  imageUrl: "/quiz/cstm2/belt-drive-types-abcd.svg",
-  imageAlt: "Bốn sơ đồ kiểu truyền động đai có bố trí bánh dẫn hướng ở hình d",
-  imageCaption: "Sơ đồ 4 cách mắc dây đai (a, b, c, d)",
+  imageUrl: "/quiz/cstm2/belt-drive-types-abcd.png",
+  imageAlt: "Bốn sơ đồ kiểu truyền động đai a, b, c, d (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Sơ đồ 4 cách mắc dây đai (a, b, c, d)",
   lockOptionOrder: true,
 };
 
 const IMG_SLIP_CURVE: RawExtra = {
-  imageUrl: "/quiz/cstm2/slip-efficiency-curve.svg",
-  imageAlt: "Đồ thị đường cong trượt tương đối và hiệu suất theo hệ số kéo psi",
-  imageCaption: "Đồ thị đường cong trượt ξ(ψ) và hiệu suất η(ψ)",
+  imageUrl: "/quiz/cstm2/slip-efficiency-curve.png",
+  imageAlt: "Đồ thị đường cong trượt và hiệu suất theo hệ số kéo psi (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Đồ thị đường cong trượt ξ và hiệu suất η",
 };
 
 const IMG_BELT_FORCES: RawExtra = {
-  imageUrl: "/quiz/cstm2/belt-geometry-forces.svg",
-  imageAlt: "Sơ đồ thông số hình học và phân bố lực trên bộ truyền đai",
-  imageCaption: "Thông số hình học (d1, d2, a, α1, α2) & các lực tác dụng",
+  imageUrl: "/quiz/cstm2/belt-geometry-forces.png",
+  imageAlt: "Sơ đồ thông số hình học và phân bố lực trên bộ truyền đai (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Thông số hình học (d1, d2, a, α1, α2) & lực tác dụng",
   isCalculation: true,
 };
 
-const IMG_VBELT_SECTION: RawExtra = {
-  imageUrl: "/quiz/cstm2/vbelt-cross-section.svg",
-  imageAlt: "Mặt cắt ngang cấu tạo dây đai thang",
-  imageCaption: "Cấu tạo mặt cắt ngang dây đai thang và trục x–x",
-};
+const IMG_VBELT_SECTION: RawExtra = {};
 
-const IMG_CHAIN_ANGLE: RawExtra = {
-  imageUrl: "/quiz/cstm2/chain-types-angle.svg",
-  imageAlt: "Cấu tạo xích con lăn và góc profin làm việc của xích răng",
-  imageCaption: "Cấu tạo mắt xích con lăn và góc làm việc của xích răng",
-};
+const IMG_CHAIN_ANGLE: RawExtra = {};
 
 const IMG_CHAIN_SAG_TABLE: RawExtra = {
-  imageUrl: "/quiz/cstm2/chain-sag-factor-table.svg",
-  imageAlt: "Bảng hệ số phụ thuộc độ võng xích kf theo góc nghiêng",
-  imageCaption: "Bảng hệ số phụ thuộc độ võng xích kf (Nằm ngang kf = 6)",
+  imageUrl: "/quiz/cstm2/chain-sag-factor-table.png",
+  imageAlt: "Bảng hệ số phụ thuộc độ võng xích kf theo góc nghiêng beta (ảnh gốc PDF)",
+  imageCaption: "Ảnh gốc PDF — Bảng hệ số phụ thuộc độ võng kf (β = 0 → kf = 6)",
   isCalculation: true,
 };
 

@@ -147,7 +147,7 @@ test("computeChapterBreakdown gom nhóm theo chương và xếp chương yếu n
   assert.equal(breakdown[1].accuracy, 100);
 });
 
-test("Ngân hàng CSTM2 EPU 2025 có đủ 258 câu hỏi và tất cả ảnh SVG/PNG đều tồn tại trong public/", () => {
+test("Ngân hàng CSTM2 EPU 2025 có đủ 258 câu hỏi và tất cả 23 ảnh gốc PNG từ PDF đều tồn tại trong public/", () => {
   const bankPath = path.resolve(process.cwd(), "src/data/cstm2QuizBank.ts");
   const content = fs.readFileSync(bankPath, "utf8");
 
@@ -161,17 +161,13 @@ test("Ngân hàng CSTM2 EPU 2025 có đủ 258 câu hỏi và tất cả ảnh S
   while ((match = imgRegex.exec(content)) !== null) {
     referencedImages.add(match[1]);
   }
-  assert.ok(referencedImages.size >= 26, `Phải tham chiếu tối thiểu 26 file ảnh/SVG minh họa, thực tế ${referencedImages.size}`);
+  assert.equal(referencedImages.size, 23, `Phải tham chiếu đúng 23 file ảnh PNG gốc PDF, thực tế ${referencedImages.size}`);
 
   for (const relUrl of referencedImages) {
+    assert.ok(relUrl.endsWith(".png"), `Tất cả hình phải là PNG gốc PDF: ${relUrl}`);
     const filePath = path.resolve(process.cwd(), "public", relUrl.replace(/^\//, ""));
     assert.ok(fs.existsSync(filePath), `Thiếu file minh họa: ${relUrl}`);
-    if (relUrl.endsWith(".svg")) {
-      const svgBody = fs.readFileSync(filePath, "utf8");
-      assert.ok(svgBody.includes("<svg"), `File ${relUrl} không phải SVG hợp lệ`);
-    } else if (relUrl.endsWith(".png")) {
-      const buf = fs.readFileSync(filePath);
-      assert.ok(buf.length > 1000 && buf[0] === 0x89 && buf[1] === 0x50, `File ${relUrl} không phải PNG hợp lệ`);
-    }
+    const buf = fs.readFileSync(filePath);
+    assert.ok(buf.length > 1000 && buf[0] === 0x89 && buf[1] === 0x50, `File ${relUrl} không phải PNG hợp lệ`);
   }
 });
